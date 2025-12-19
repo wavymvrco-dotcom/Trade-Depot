@@ -50,8 +50,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             >
               <Link href={item.path}>
                 <div 
+                  data-testid={`nav-link-${item.label.toLowerCase()}`}
                   className={cn(
-                    "w-10 h-10 rounded-md flex items-center justify-center cursor-pointer transition-all duration-200 hover:bg-muted group relative",
+                    "w-11 h-11 rounded-lg flex items-center justify-center cursor-pointer transition-all duration-200 hover:bg-muted group relative",
                     location === item.path ? "bg-primary text-primary-foreground shadow-lg shadow-primary/30" : "text-muted-foreground hover:text-foreground"
                   )}
                 >

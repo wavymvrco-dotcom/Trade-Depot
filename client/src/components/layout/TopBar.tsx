@@ -26,7 +26,7 @@ export function TopBar() {
   const equityPercent = (equityChange / stats.balance) * 100;
 
   return (
-    <div className="h-14 border-b border-border bg-card/40 glass backdrop-blur-md flex items-center justify-between px-4 gap-6">
+    <div className="h-16 border-b border-border bg-card/40 glass backdrop-blur-md flex items-center justify-between px-6 gap-8">
       {/* Logo */}
       <div className="flex items-center gap-2 mr-4">
         <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-accent flex items-center justify-center animate-pulse-soft">
@@ -36,19 +36,19 @@ export function TopBar() {
       </div>
 
       {/* Live Stats */}
-      <div className="flex-1 flex items-center gap-6 text-xs">
+      <div className="flex-1 flex items-center gap-8 text-xs">
         {/* Balance */}
         <motion.div
           initial={{ opacity: 0, x: -10 }}
           animate={{ opacity: 1, x: 0 }}
-          className="flex items-center gap-2"
+          className="flex items-center gap-3"
         >
-          <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
-            <DollarSign className="w-4 h-4 text-primary" />
+          <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
+            <DollarSign className="w-5 h-5 text-primary" />
           </div>
-          <div>
-            <p className="text-muted-foreground">Balance</p>
-            <p className="font-mono font-bold text-foreground">
+          <div className="space-y-0.5">
+            <p className="text-xs text-muted-foreground uppercase tracking-wider">Balance</p>
+            <p className="font-mono font-bold text-foreground text-sm">
               ${stats.balance.toFixed(2)}
             </p>
           </div>
@@ -59,16 +59,16 @@ export function TopBar() {
           initial={{ opacity: 0, x: -10 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ delay: 0.1 }}
-          className="flex items-center gap-2"
+          className="flex items-center gap-3"
         >
-          <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${
+          <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
             equityChange >= 0 ? "bg-green-500/10" : "bg-destructive/10"
           }`}>
-            <TrendingUp className={`w-4 h-4 ${equityChange >= 0 ? "text-green-500" : "text-destructive"}`} />
+            <TrendingUp className={`w-5 h-5 ${equityChange >= 0 ? "text-green-500" : "text-destructive"}`} />
           </div>
-          <div>
-            <p className="text-muted-foreground">Equity</p>
-            <p className={`font-mono font-bold ${equityChange >= 0 ? "text-green-500" : "text-destructive"}`}>
+          <div className="space-y-0.5">
+            <p className="text-xs text-muted-foreground uppercase tracking-wider">Equity</p>
+            <p className={`font-mono font-bold text-sm ${equityChange >= 0 ? "text-green-500" : "text-destructive"}`}>
               ${stats.equity.toFixed(2)} ({equityPercent > 0 ? '+' : ''}{equityPercent.toFixed(2)}%)
             </p>
           </div>
@@ -79,14 +79,14 @@ export function TopBar() {
           initial={{ opacity: 0, x: -10 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ delay: 0.2 }}
-          className="flex items-center gap-2"
+          className="flex items-center gap-3"
         >
-          <div className="w-8 h-8 rounded-lg bg-orange-500/10 flex items-center justify-center">
-            <AlertCircle className="w-4 h-4 text-orange-500" />
+          <div className="w-10 h-10 rounded-lg bg-orange-500/10 flex items-center justify-center">
+            <AlertCircle className="w-5 h-5 text-orange-500" />
           </div>
-          <div>
-            <p className="text-muted-foreground">Drawdown</p>
-            <p className="font-mono font-bold text-orange-500">{stats.drawdown.toFixed(2)}%</p>
+          <div className="space-y-0.5">
+            <p className="text-xs text-muted-foreground uppercase tracking-wider">Drawdown</p>
+            <p className="font-mono font-bold text-orange-500 text-sm">{stats.drawdown.toFixed(2)}%</p>
           </div>
         </motion.div>
 
@@ -95,14 +95,14 @@ export function TopBar() {
           initial={{ opacity: 0, x: -10 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ delay: 0.3 }}
-          className="flex items-center gap-2"
+          className="flex items-center gap-3"
         >
-          <div className="w-8 h-8 rounded-lg bg-accent/20 flex items-center justify-center">
-            <Percent className="w-4 h-4 text-accent" />
+          <div className="w-10 h-10 rounded-lg bg-accent/20 flex items-center justify-center">
+            <Percent className="w-5 h-5 text-accent" />
           </div>
-          <div>
-            <p className="text-muted-foreground">Win Rate</p>
-            <p className="font-mono font-bold text-accent">{stats.winRate}%</p>
+          <div className="space-y-0.5">
+            <p className="text-xs text-muted-foreground uppercase tracking-wider">Win Rate</p>
+            <p className="font-mono font-bold text-accent text-sm">{stats.winRate}%</p>
           </div>
         </motion.div>
       </div>

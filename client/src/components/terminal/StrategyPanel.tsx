@@ -104,7 +104,7 @@ export function StrategyPanel({
   return (
     <>
       {/* Current Strategy Badge */}
-      <div className="px-4 py-2 bg-card/50 border-b border-border space-y-2">
+      <div className="px-6 py-4 bg-card/50 border-b border-border space-y-3">
         {currentStrategy ? (
           <div className="space-y-1">
             <div className="flex items-center justify-between">
@@ -139,7 +139,7 @@ export function StrategyPanel({
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="px-4 py-3 bg-accent/10 border-b border-accent/30 flex items-start gap-3"
+          className="px-6 py-4 bg-accent/10 border-b border-accent/30 flex items-start gap-4"
         >
           <AlertCircle className="w-4 h-4 text-accent mt-0.5 shrink-0" />
           <div className="flex-1 min-w-0">

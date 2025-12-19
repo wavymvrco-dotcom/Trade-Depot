@@ -23,12 +23,12 @@ export function ChartTabs({
   onCloseTab: (id: string) => void;
 }) {
   return (
-    <div className="h-10 border-b border-border flex items-center bg-card/50 px-2 gap-1">
+    <div className="h-12 border-b border-border flex items-center bg-card/50 px-4 gap-2">
       {tabs.map((tab) => (
         <div
           key={tab.id}
           className={cn(
-            "flex items-center gap-1 px-2 py-1 rounded text-sm cursor-pointer transition-colors group",
+            "flex items-center gap-2 px-3 py-2 rounded text-sm cursor-pointer transition-colors group",
             activeTab === tab.id ? "bg-muted" : "hover:bg-muted/50"
           )}
           onClick={() => onSelectTab(tab.id)}

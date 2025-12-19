@@ -7,7 +7,7 @@ import { AlertCircle, TrendingDown, TrendingUp } from "lucide-react";
 export function EconomicFeed() {
   return (
     <div className="flex flex-col h-full bg-card/30 border-t border-border">
-      <div className="h-10 flex items-center px-4 border-b border-border bg-card/50 gap-2">
+      <div className="h-12 flex items-center px-6 border-b border-border bg-card/50 gap-2">
         <span className="font-semibold text-sm">Economic Calendar</span>
         <Badge variant="outline" className="text-[10px] h-5 border-destructive text-destructive gap-1 px-1">
           <AlertCircle className="w-3 h-3" />
@@ -18,7 +18,7 @@ export function EconomicFeed() {
       <ScrollArea className="flex-1">
         <div className="divide-y divide-border">
           {MOCK_NEWS.map((item) => (
-            <div key={item.id} className="p-3 hover:bg-muted/50 transition-colors group cursor-pointer relative overflow-hidden">
+            <div key={item.id} className="p-4 hover:bg-muted/50 transition-colors group cursor-pointer relative overflow-hidden">
               <div className="flex items-start justify-between mb-1">
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-xs text-muted-foreground">{item.time}</span>

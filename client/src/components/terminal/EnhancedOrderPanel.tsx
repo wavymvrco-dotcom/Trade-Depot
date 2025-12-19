@@ -24,7 +24,7 @@ export function EnhancedOrderPanel() {
 
   return (
     <>
-      <div className="h-full flex flex-col p-4 space-y-4">
+      <div className="h-full flex flex-col p-6 space-y-6">
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-1">
           <h2 className="font-bold text-lg">Order Execution</h2>
           <div className="flex justify-between items-center text-xs text-muted-foreground">
@@ -40,8 +40,8 @@ export function EnhancedOrderPanel() {
             <TabsTrigger value="risk">Risk</TabsTrigger>
           </TabsList>
           
-          <TabsContent value="market" className="space-y-4 mt-4">
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-3">
+          <TabsContent value="market" className="space-y-6 mt-4">
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
               <Label className="text-xs uppercase text-muted-foreground">Volume (Lots)</Label>
               <div className="flex items-center gap-2">
                 <Button variant="outline" size="icon" className="h-8 w-8 hover:bg-primary/20" onClick={() => setLotSize([Math.max(0.01, lotSize[0] - 0.01)])}>
@@ -67,7 +67,7 @@ export function EnhancedOrderPanel() {
               />
             </motion.div>
 
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 }} className="grid grid-cols-2 gap-3">
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 }} className="grid grid-cols-2 gap-4">
               <div className="space-y-1">
                 <Label className="text-xs text-muted-foreground">Stop Loss</Label>
                 <Input className="h-8 font-mono bg-background border-destructive/30 text-destructive" placeholder="0.00000" value={slPrice} onChange={(e) => setSlPrice(e.target.value)} />
@@ -89,7 +89,7 @@ export function EnhancedOrderPanel() {
               </div>
             </motion.div>
 
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }} className="grid grid-cols-2 gap-3 pt-2">
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }} className="grid grid-cols-2 gap-4 pt-3">
               <Button className="bg-destructive hover:bg-destructive/90 text-destructive-foreground h-12 flex flex-col items-center justify-center gap-0 transition-all hover:shadow-lg hover:shadow-destructive/20">
                 <span className="font-bold text-sm">SELL</span>
                 <span className="text-xs font-mono opacity-80">1.08410</span>
@@ -101,7 +101,7 @@ export function EnhancedOrderPanel() {
             </motion.div>
           </TabsContent>
 
-          <TabsContent value="risk" className="space-y-4 mt-4">
+          <TabsContent value="risk" className="space-y-6 mt-4">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-3">
               <Label className="text-xs uppercase text-muted-foreground">Risk % of Balance</Label>
               <div className="flex items-center gap-2">
@@ -134,7 +134,7 @@ export function EnhancedOrderPanel() {
           </TabsContent>
         </Tabs>
 
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }} className="mt-auto border-t border-border pt-4 space-y-2">
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }} className="mt-auto border-t border-border pt-6 space-y-3">
           <Button 
             variant="outline" 
             className="w-full h-9 text-xs gap-2 border-accent/50 hover:bg-accent/10"

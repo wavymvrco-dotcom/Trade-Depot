@@ -15,7 +15,7 @@ export function ChartPanel() {
   return (
     <div className="h-full flex flex-col bg-card/30">
       {/* Chart Toolbar */}
-      <div className="h-10 border-b border-border flex items-center justify-between px-4 bg-card/50">
+      <div className="h-12 border-b border-border flex items-center justify-between px-6 bg-card/50">
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
             <span className="font-bold font-mono text-lg">EURUSD</span>
@@ -40,7 +40,7 @@ export function ChartPanel() {
       </div>
 
       {/* Main Chart Area */}
-      <div className="flex-1 p-4 min-h-0 relative group">
+      <div className="flex-1 p-6 min-h-0 relative group">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={MOCK_CANDLES}>
             <defs>
