@@ -1,0 +1,66 @@
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
+import { X, Plus } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+interface ChartTab {
+  id: string;
+  symbol: string;
+  label: string;
+}
+
+export function ChartTabs({
+  tabs,
+  activeTab,
+  onSelectTab,
+  onAddTab,
+  onCloseTab,
+}: {
+  tabs: ChartTab[];
+  activeTab: string;
+  onSelectTab: (id: string) => void;
+  onAddTab: () => void;
+  onCloseTab: (id: string) => void;
+}) {
+  return (
+    <div className="h-10 border-b border-border flex items-center bg-card/50 px-2 gap-1">
+      {tabs.map((tab) => (
+        <div
+          key={tab.id}
+          className={cn(
+            "flex items-center gap-1 px-2 py-1 rounded text-sm cursor-pointer transition-colors group",
+            activeTab === tab.id ? "bg-muted" : "hover:bg-muted/50"
+          )}
+          onClick={() => onSelectTab(tab.id)}
+        >
+          <span className={cn(
+            "font-mono font-semibold",
+            activeTab === tab.id ? "text-primary" : "text-muted-foreground"
+          )}>
+            {tab.symbol}
+          </span>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-5 w-5 opacity-0 group-hover:opacity-100 transition-opacity"
+            onClick={(e) => {
+              e.stopPropagation();
+              onCloseTab(tab.id);
+            }}
+          >
+            <X className="w-3 h-3" />
+          </Button>
+        </div>
+      ))}
+      
+      <Button
+        variant="ghost"
+        size="icon"
+        className="h-6 w-6 ml-auto text-muted-foreground hover:text-foreground"
+        onClick={onAddTab}
+      >
+        <Plus className="w-4 h-4" />
+      </Button>
+    </div>
+  );
+}

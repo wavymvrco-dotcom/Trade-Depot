@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { 
   ResizableHandle, 
   ResizablePanel, 
@@ -5,16 +6,86 @@ import {
 } from "@/components/ui/resizable";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { ChartPanel } from "@/components/terminal/ChartPanel";
+import { ChartTabs } from "@/components/terminal/ChartTabs";
 import { EconomicFeed } from "@/components/news/EconomicFeed";
 import { OrderPanel } from "@/components/terminal/OrderPanel";
+import { StrategyPanel, type Strategy } from "@/components/terminal/StrategyPanel";
 import { AINotification } from "@/components/ai/AINotification";
+import { StrategyAdvisor } from "@/components/ai/StrategyAdvisor";
 import { useToast } from "@/hooks/use-toast";
 import { MOCK_TRADES } from "@/lib/mock-data";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+interface ChartTab {
+  id: string;
+  symbol: string;
+  label: string;
+  strategy: Strategy | null;
+}
+
+interface StrategyAdvice {
+  approved: boolean;
+  confidence: number;
+  reasoning: string[];
+  suggestion?: string;
+}
 
 export default function Dashboard() {
   const { toast } = useToast();
+  const [tabs, setTabs] = useState<ChartTab[]>([
+    { id: "tab1", symbol: "EURUSD", label: "EURUSD", strategy: null },
+  ]);
+  const [activeTabId, setActiveTabId] = useState("tab1");
+  const [strategyAdvice, setStrategyAdvice] = useState<StrategyAdvice | null>(null);
+  const [showAddChart, setShowAddChart] = useState(false);
+  const [newSymbol, setNewSymbol] = useState("");
+
+  const activeTab = tabs.find((t) => t.id === activeTabId) || tabs[0];
+  const otherStrategy = tabs.find((t) => t.id !== activeTabId)?.strategy || null;
+
+  const handleSetStrategy = (strategy: Strategy) => {
+    setTabs((prev) =>
+      prev.map((t) => (t.id === activeTabId ? { ...t, strategy } : t))
+    );
+  };
+
+  const handleStrategyAdvice = (advice: StrategyAdvice) => {
+    setStrategyAdvice(advice);
+  };
+
+  const handleAddChart = () => {
+    if (!newSymbol.trim()) return;
+    const sym = newSymbol.toUpperCase();
+    const newTab: ChartTab = {
+      id: `tab-${Date.now()}`,
+      symbol: sym,
+      label: sym,
+      strategy: null,
+    };
+    setTabs((prev) => [...prev, newTab]);
+    setActiveTabId(newTab.id);
+    setNewSymbol("");
+    setShowAddChart(false);
+  };
+
+  const handleCloseTab = (id: string) => {
+    if (tabs.length === 1) {
+      toast({
+        title: "Cannot close",
+        description: "You need at least one chart open.",
+        variant: "destructive",
+      });
+      return;
+    }
+    const newTabs = tabs.filter((t) => t.id !== id);
+    setTabs(newTabs);
+    if (activeTabId === id) {
+      setActiveTabId(newTabs[0].id);
+    }
+  };
 
   const handleExecuteTrade = () => {
     toast({
@@ -39,9 +110,32 @@ export default function Dashboard() {
         {/* Main Chart Area */}
         <ResizablePanel defaultSize={75}>
           <ResizablePanelGroup direction="vertical">
-            <ResizablePanel defaultSize={70}>
-              <ChartPanel />
+            {/* Chart Container */}
+            <ResizablePanel defaultSize={70} className="flex flex-col">
+              {/* Chart Tabs */}
+              <ChartTabs
+                tabs={tabs}
+                activeTab={activeTabId}
+                onSelectTab={setActiveTabId}
+                onAddTab={() => setShowAddChart(true)}
+                onCloseTab={handleCloseTab}
+              />
+              
+              {/* Strategy Panel */}
+              <StrategyPanel
+                symbol={activeTab.symbol}
+                currentStrategy={activeTab.strategy}
+                onStrategySet={handleSetStrategy}
+                onStrategyAdvice={handleStrategyAdvice}
+                canCopyFrom={otherStrategy}
+              />
+              
+              {/* Chart */}
+              <div className="flex-1 min-h-0">
+                <ChartPanel />
+              </div>
             </ResizablePanel>
+            
             <ResizableHandle />
             
             {/* Bottom Panel: Trades & News */}
@@ -109,6 +203,52 @@ export default function Dashboard() {
 
       {/* AI Notification Overlay */}
       <AINotification onExecute={handleExecuteTrade} onCancel={handleCancelTrade} />
+
+      {/* Strategy Advisor */}
+      <StrategyAdvisor
+        advice={strategyAdvice}
+        onDismiss={() => setStrategyAdvice(null)}
+      />
+
+      {/* Add Chart Dialog */}
+      <Dialog open={showAddChart} onOpenChange={setShowAddChart}>
+        <DialogContent className="bg-card/95 backdrop-blur-xl border-border">
+          <DialogHeader>
+            <DialogTitle>Add Chart</DialogTitle>
+            <DialogDescription>Enter a symbol to add a new chart.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <Input
+              placeholder="e.g., GBPUSD, AUDJPY"
+              value={newSymbol}
+              onChange={(e) => setNewSymbol(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") handleAddChart();
+              }}
+              className="bg-background text-foreground border-border"
+              autoFocus
+            />
+            <div className="flex gap-3">
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={() => {
+                  setShowAddChart(false);
+                  setNewSymbol("");
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                className="flex-1 bg-primary hover:bg-primary/90"
+                onClick={handleAddChart}
+              >
+                Add Chart
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </AppLayout>
   );
 }
