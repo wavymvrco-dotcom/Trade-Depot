@@ -8,7 +8,7 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { ChartPanel } from "@/components/terminal/ChartPanel";
 import { ChartTabs } from "@/components/terminal/ChartTabs";
 import { EconomicFeed } from "@/components/news/EconomicFeed";
-import { OrderPanel } from "@/components/terminal/OrderPanel";
+import { EnhancedOrderPanel } from "@/components/terminal/EnhancedOrderPanel";
 import { StrategyPanel, type Strategy } from "@/components/terminal/StrategyPanel";
 import { AINotification } from "@/components/ai/AINotification";
 import { StrategyAdvisor } from "@/components/ai/StrategyAdvisor";
@@ -197,7 +197,7 @@ export default function Dashboard() {
         
         {/* Right Sidebar: Order Entry */}
         <ResizablePanel defaultSize={25} maxSize={30} minSize={20} className="bg-card">
-          <OrderPanel />
+          <EnhancedOrderPanel />
         </ResizablePanel>
       </ResizablePanelGroup>
 
