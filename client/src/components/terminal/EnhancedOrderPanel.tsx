@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo, useCallback, memo } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { ChevronDown, ChevronUp, Calculator } from "lucide-react";
 import { motion } from "framer-motion";
 
-export function EnhancedOrderPanel() {
+const EnhancedOrderPanelContent = memo(function EnhancedOrderPanel() {
   const [lotSize, setLotSize] = useState([0.1]);
   const [riskPercent, setRiskPercent] = useState([2]);
   const [showRiskCalc, setShowRiskCalc] = useState(false);
@@ -16,11 +16,18 @@ export function EnhancedOrderPanel() {
   const [tpPrice, setTpPrice] = useState("1.08700");
 
   const entryPrice = 1.08520;
-  const slPips = Math.abs((parseFloat(slPrice) - entryPrice) * 10000);
-  const tpPips = Math.abs((parseFloat(tpPrice) - entryPrice) * 10000);
-  const riskReward = (tpPips / slPips).toFixed(2);
-  const riskAmount = (10450.20 * (riskPercent[0] / 100)).toFixed(2);
-  const rewardAmount = (parseFloat(riskAmount) * parseFloat(riskReward)).toFixed(2);
+  
+  const riskCalcs = useMemo(() => {
+    const slPips = Math.abs((parseFloat(slPrice) - entryPrice) * 10000);
+    const tpPips = Math.abs((parseFloat(tpPrice) - entryPrice) * 10000);
+    const riskReward = (tpPips / slPips).toFixed(2);
+    const riskAmount = (10450.20 * (riskPercent[0] / 100)).toFixed(2);
+    const rewardAmount = (parseFloat(riskAmount) * parseFloat(riskReward)).toFixed(2);
+    return { slPips, tpPips, riskReward, riskAmount, rewardAmount };
+  }, [slPrice, tpPrice, riskPercent]);
+
+  const handleLotDecrease = useCallback(() => setLotSize([Math.max(0.01, lotSize[0] - 0.01)]), [lotSize]);
+  const handleLotIncrease = useCallback(() => setLotSize([lotSize[0] + 0.01]), [lotSize]);
 
   return (
     <>
@@ -44,7 +51,7 @@ export function EnhancedOrderPanel() {
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
               <Label className="text-xs uppercase text-muted-foreground">Volume (Lots)</Label>
               <div className="flex items-center gap-2">
-                <Button variant="outline" size="icon" className="h-8 w-8 hover:bg-primary/20" onClick={() => setLotSize([Math.max(0.01, lotSize[0] - 0.01)])}>
+                <Button variant="outline" size="icon" className="h-8 w-8 hover:bg-primary/20" onClick={handleLotDecrease}>
                   <ChevronDown className="h-4 w-4" />
                 </Button>
                 <Input 
@@ -53,7 +60,7 @@ export function EnhancedOrderPanel() {
                   className="h-8 font-mono text-center bg-background border-primary/30" 
                   onChange={() => {}} 
                 />
-                <Button variant="outline" size="icon" className="h-8 w-8 hover:bg-primary/20" onClick={() => setLotSize([lotSize[0] + 0.01])}>
+                <Button variant="outline" size="icon" className="h-8 w-8 hover:bg-primary/20" onClick={handleLotIncrease}>
                   <ChevronUp className="h-4 w-4" />
                 </Button>
               </div>
@@ -81,11 +88,11 @@ export function EnhancedOrderPanel() {
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }} className="bg-muted/40 p-2 rounded text-xs space-y-1">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Risk/Reward:</span>
-                <span className="font-mono font-bold text-accent">1:{riskReward}</span>
+                <span className="font-mono font-bold text-accent">1:{riskCalcs.riskReward}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">S/L Pips:</span>
-                <span className="font-mono text-destructive">{slPips.toFixed(1)}</span>
+                <span className="font-mono text-destructive">{riskCalcs.slPips.toFixed(1)}</span>
               </div>
             </motion.div>
 
@@ -119,15 +126,15 @@ export function EnhancedOrderPanel() {
               <div className="space-y-2 mt-4 p-3 bg-accent/10 rounded border border-accent/20">
                 <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground">Risk Amount:</span>
-                  <span className="font-mono font-bold text-accent">${riskAmount}</span>
+                  <span className="font-mono font-bold text-accent">${riskCalcs.riskAmount}</span>
                 </div>
                 <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground">Potential Reward:</span>
-                  <span className="font-mono font-bold text-green-500">${rewardAmount}</span>
+                  <span className="font-mono font-bold text-green-500">${riskCalcs.rewardAmount}</span>
                 </div>
                 <div className="flex justify-between text-xs pt-2 border-t border-accent/20">
                   <span className="text-muted-foreground">Risk/Reward Ratio:</span>
-                  <span className="font-mono font-bold">1:{riskReward}</span>
+                  <span className="font-mono font-bold">1:{riskCalcs.riskReward}</span>
                 </div>
               </div>
             </motion.div>
@@ -179,11 +186,11 @@ export function EnhancedOrderPanel() {
               </div>
               <div className="flex justify-between">
                 <span>Risk Amount:</span>
-                <span className="font-mono font-bold text-destructive">${riskAmount}</span>
+                <span className="font-mono font-bold text-destructive">${riskCalcs.riskAmount}</span>
               </div>
               <div className="flex justify-between text-green-500">
                 <span>Potential Profit:</span>
-                <span className="font-mono font-bold">${rewardAmount}</span>
+                <span className="font-mono font-bold">${riskCalcs.rewardAmount}</span>
               </div>
             </div>
             <Button className="w-full bg-primary hover:bg-primary/90" onClick={() => setShowRiskCalc(false)}>
@@ -194,4 +201,8 @@ export function EnhancedOrderPanel() {
       </Dialog>
     </>
   );
+});
+
+export function EnhancedOrderPanel() {
+  return <EnhancedOrderPanelContent />;
 }

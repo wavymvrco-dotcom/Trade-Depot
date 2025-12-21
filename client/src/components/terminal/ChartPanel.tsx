@@ -1,3 +1,4 @@
+import { memo, useMemo } from "react";
 import { 
   Area, 
   AreaChart, 
@@ -11,7 +12,8 @@ import { MOCK_CANDLES } from "@/lib/mock-data";
 import { Card } from "@/components/ui/card";
 import { Maximize2, RefreshCw } from "lucide-react";
 
-export function ChartPanel() {
+const ChartPanelContent = memo(function ChartPanelContent() {
+  const chartData = useMemo(() => MOCK_CANDLES, []);
   return (
     <div className="h-full flex flex-col bg-card/30">
       {/* Chart Toolbar */}
@@ -42,7 +44,7 @@ export function ChartPanel() {
       {/* Main Chart Area */}
       <div className="flex-1 p-6 min-h-0 relative group">
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={MOCK_CANDLES}>
+          <AreaChart data={chartData}>
             <defs>
               <linearGradient id="colorPrice" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.3}/>
@@ -107,4 +109,8 @@ export function ChartPanel() {
       </div>
     </div>
   );
+});
+
+export function ChartPanel() {
+  return <ChartPanelContent />;
 }

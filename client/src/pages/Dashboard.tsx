@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { 
   ResizableHandle, 
   ResizablePanel, 
@@ -43,20 +43,21 @@ export default function Dashboard() {
   const [showAddChart, setShowAddChart] = useState(false);
   const [newSymbol, setNewSymbol] = useState("");
 
-  const activeTab = tabs.find((t) => t.id === activeTabId) || tabs[0];
-  const otherStrategy = tabs.find((t) => t.id !== activeTabId)?.strategy || null;
 
-  const handleSetStrategy = (strategy: Strategy) => {
+  const activeTab = useMemo(() => tabs.find((t) => t.id === activeTabId) || tabs[0], [tabs, activeTabId]);
+  const otherStrategy = useMemo(() => tabs.find((t) => t.id !== activeTabId)?.strategy || null, [tabs, activeTabId]);
+
+  const handleSetStrategy = useCallback((strategy: Strategy) => {
     setTabs((prev) =>
       prev.map((t) => (t.id === activeTabId ? { ...t, strategy } : t))
     );
-  };
+  }, [activeTabId]);
 
-  const handleStrategyAdvice = (advice: StrategyAdvice) => {
+  const handleStrategyAdvice = useCallback((advice: StrategyAdvice) => {
     setStrategyAdvice(advice);
-  };
+  }, []);
 
-  const handleAddChart = () => {
+  const handleAddChart = useCallback(() => {
     if (!newSymbol.trim()) return;
     const sym = newSymbol.toUpperCase();
     const newTab: ChartTab = {
@@ -69,9 +70,9 @@ export default function Dashboard() {
     setActiveTabId(newTab.id);
     setNewSymbol("");
     setShowAddChart(false);
-  };
+  }, [newSymbol]);
 
-  const handleCloseTab = (id: string) => {
+  const handleCloseTab = useCallback((id: string) => {
     if (tabs.length === 1) {
       toast({
         title: "Cannot close",
@@ -85,24 +86,24 @@ export default function Dashboard() {
     if (activeTabId === id) {
       setActiveTabId(newTabs[0].id);
     }
-  };
+  }, [tabs.length, activeTabId, toast]);
 
-  const handleExecuteTrade = () => {
+  const handleExecuteTrade = useCallback(() => {
     toast({
       title: "Trade Executed",
       description: "SELL 0.5 EURUSD @ 1.08520 executed successfully.",
       variant: "default", 
       className: "border-green-500/50 text-foreground"
     });
-  };
+  }, [toast]);
 
-  const handleCancelTrade = () => {
+  const handleCancelTrade = useCallback(() => {
     toast({
       title: "Trade Cancelled",
       description: "AI signal ignored.",
       variant: "destructive"
     });
-  };
+  }, [toast]);
 
   return (
     <AppLayout>
