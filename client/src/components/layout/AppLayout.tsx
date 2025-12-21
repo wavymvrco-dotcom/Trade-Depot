@@ -27,10 +27,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   ];
 
   return (
-    <div className="flex h-screen bg-background text-foreground overflow-hidden flex-col">
+    <div className="flex h-screen bg-background text-foreground flex-col overflow-hidden">
       <TopBar />
       
-      <div className="flex flex-1 min-h-0">
+      <div className="flex flex-1 min-h-0 overflow-x-auto">
         {/* Sidebar */}
         <aside className="w-16 border-r border-border flex flex-col items-center py-4 gap-4 bg-card/50 backdrop-blur-sm z-50 sticky top-0">
           <motion.div 

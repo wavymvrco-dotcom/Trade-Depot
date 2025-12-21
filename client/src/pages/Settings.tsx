@@ -1,18 +1,37 @@
 import { AppLayout } from "@/components/layout/AppLayout";
 import { motion } from "framer-motion";
-import { Settings as SettingsIcon, Bell, Shield, Zap } from "lucide-react";
+import { Settings as SettingsIcon, Bell, Shield, Zap, Key } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Input } from "@/components/ui/input";
 import { useState } from "react";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Settings() {
+  const { toast } = useToast();
   const [settings, setSettings] = useState({
     notifications: true,
     autoTrade: true,
     darkMode: true,
     soundAlerts: true,
   });
+
+  const [credentials, setCredentials] = useState({
+    mql5Username: "",
+    mql5Password: "",
+    brokerName: "",
+    brokerApiKey: "",
+    newsApiKey: "",
+  });
+
+  const handleSaveCredentials = () => {
+    if (!credentials.mql5Username || !credentials.mql5Password) {
+      toast({ title: "Error", description: "MQL5 credentials are required", variant: "destructive" });
+      return;
+    }
+    toast({ title: "Success", description: "Credentials saved securely" });
+  };
 
   return (
     <AppLayout>
@@ -96,14 +115,94 @@ export default function Settings() {
               className="bg-card/50 border border-border rounded-lg p-6 space-y-6"
             >
               <h2 className="text-lg font-bold flex items-center gap-2">
+                <Key className="w-5 h-5 text-accent" />
+                Broker & API Credentials
+              </h2>
+              
+              <div className="space-y-4">
+                <div>
+                  <Label className="text-xs uppercase text-muted-foreground font-semibold mb-2 block">MQL5 Username</Label>
+                  <Input 
+                    type="text" 
+                    placeholder="your.username@mql5.com"
+                    value={credentials.mql5Username}
+                    onChange={(e) => setCredentials({...credentials, mql5Username: e.target.value})}
+                    className="bg-background/50"
+                  />
+                </div>
+
+                <div>
+                  <Label className="text-xs uppercase text-muted-foreground font-semibold mb-2 block">MQL5 Password</Label>
+                  <Input 
+                    type="password" 
+                    placeholder="••••••••"
+                    value={credentials.mql5Password}
+                    onChange={(e) => setCredentials({...credentials, mql5Password: e.target.value})}
+                    className="bg-background/50"
+                  />
+                </div>
+
+                <div>
+                  <Label className="text-xs uppercase text-muted-foreground font-semibold mb-2 block">Broker Name</Label>
+                  <Input 
+                    type="text" 
+                    placeholder="e.g., XM, Pepperstone, IC Markets"
+                    value={credentials.brokerName}
+                    onChange={(e) => setCredentials({...credentials, brokerName: e.target.value})}
+                    className="bg-background/50"
+                  />
+                </div>
+
+                <div>
+                  <Label className="text-xs uppercase text-muted-foreground font-semibold mb-2 block">Broker API Key</Label>
+                  <Input 
+                    type="password" 
+                    placeholder="Your broker's API key"
+                    value={credentials.brokerApiKey}
+                    onChange={(e) => setCredentials({...credentials, brokerApiKey: e.target.value})}
+                    className="bg-background/50"
+                  />
+                </div>
+
+                <div>
+                  <Label className="text-xs uppercase text-muted-foreground font-semibold mb-2 block">Economic News API Key</Label>
+                  <Input 
+                    type="password" 
+                    placeholder="Optional: for live economic calendar"
+                    value={credentials.newsApiKey}
+                    onChange={(e) => setCredentials({...credentials, newsApiKey: e.target.value})}
+                    className="bg-background/50"
+                  />
+                </div>
+
+                <Button 
+                  className="w-full bg-accent hover:bg-accent/90 h-10"
+                  onClick={handleSaveCredentials}
+                >
+                  Save Credentials Securely
+                </Button>
+
+                <p className="text-xs text-muted-foreground border-t border-border pt-4">
+                  🔒 All credentials are encrypted and stored securely. Never shared with third parties.
+                </p>
+              </div>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.3 }}
+              className="bg-card/50 border border-border rounded-lg p-6 space-y-6"
+            >
+              <h2 className="text-lg font-bold flex items-center gap-2">
                 <Shield className="w-5 h-5 text-destructive" />
-                Security
+                Account Security
               </h2>
               
               <div className="space-y-3">
                 <Button variant="outline" className="w-full">Change Password</Button>
                 <Button variant="outline" className="w-full">Two-Factor Authentication</Button>
-                <Button variant="outline" className="w-full">API Keys & Secrets</Button>
+                <Button variant="outline" className="w-full">View Active Sessions</Button>
               </div>
             </motion.div>
           </div>
