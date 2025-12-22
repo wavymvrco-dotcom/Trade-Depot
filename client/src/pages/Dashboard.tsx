@@ -205,7 +205,7 @@ export default function Dashboard() {
       {/* AI Notification Overlay */}
       <AINotification onExecute={handleExecuteTrade} onCancel={handleCancelTrade} />
 
-      {/* Strategy Advisor */}
+      {/* Strategy Advisor Dialog */}
       <StrategyAdvisor
         advice={strategyAdvice}
         onDismiss={() => setStrategyAdvice(null)}

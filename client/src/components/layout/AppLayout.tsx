@@ -52,7 +52,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 <div 
                   data-testid={`nav-link-${item.label.toLowerCase()}`}
                   className={cn(
-                    "w-11 h-11 rounded-lg flex items-center justify-center cursor-pointer transition-all duration-200 hover:bg-muted group relative",
+                    "w-11 h-11 rounded-lg flex items-center justify-center cursor-pointer transition-all duration-150 hover:bg-muted group relative will-change-colors",
                     location === item.path ? "bg-primary text-primary-foreground shadow-lg shadow-primary/30" : "text-muted-foreground hover:text-foreground"
                   )}
                 >
@@ -71,11 +71,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.3 }}
-              className="w-10 h-10 rounded-md flex items-center justify-center text-muted-foreground hover:bg-muted cursor-pointer relative group transition-all"
+              className="w-10 h-10 rounded-md flex items-center justify-center text-muted-foreground hover:bg-muted cursor-pointer relative group transition-colors duration-150"
               onClick={() => document.dispatchEvent(new KeyboardEvent('keydown', { key: '?' }))}
             >
               <HelpCircle className="w-5 h-5" />
-              <span className="absolute left-14 bg-popover text-popover-foreground px-2 py-1 rounded text-xs opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap border border-border pointer-events-none z-50 shadow-lg">
+              <span className="absolute left-14 bg-popover text-popover-foreground px-2 py-1 rounded text-xs opacity-0 group-hover:opacity-100 transition-opacity duration-150 whitespace-nowrap border border-border pointer-events-none z-50 shadow-lg">
                 Help
               </span>
             </motion.div>
@@ -84,7 +84,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.35 }}
-              className="w-10 h-10 rounded-md flex items-center justify-center text-muted-foreground hover:bg-muted cursor-pointer relative group transition-all"
+              className="w-10 h-10 rounded-md flex items-center justify-center text-muted-foreground hover:bg-muted cursor-pointer relative group transition-colors duration-150"
             >
               <Bell className="w-5 h-5" />
               {notificationCount > 0 && (

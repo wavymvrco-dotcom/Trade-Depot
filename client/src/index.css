@@ -93,10 +93,46 @@ body {
   color: hsl(var(--foreground));
   font-family: var(--font-sans);
   overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 .font-mono {
   font-family: var(--font-mono);
+}
+
+/* GPU acceleration for smooth transforms */
+.glass {
+  will-change: backdrop-filter;
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+}
+
+/* Optimize interactive elements */
+button, a, input, textarea, select {
+  -webkit-tap-highlight-color: transparent;
+  transition-property: background-color, border-color, color, fill, stroke, opacity, box-shadow, transform;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Optimize scrolling performance */
+.overflow-auto, .overflow-y-auto, .overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+}
+
+/* Content visibility for off-screen elements */
+[data-testid*="card"]:not(:visible) {
+  content-visibility: auto;
+}
+
+/* Optimize animations with contain */
+@supports (contain: layout) {
+  .animate-pulse-soft {
+    contain: layout style;
+  }
 }
 
 ::-webkit-scrollbar {
@@ -114,7 +150,7 @@ body {
   background: hsl(var(--muted-foreground)); 
 }
 
-/* Smooth animations */
+/* GPU-accelerated smooth animations */
 @keyframes fadeInUp {
   from {
     opacity: 0;

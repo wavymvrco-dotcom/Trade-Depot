@@ -11,14 +11,14 @@ export function TopBar() {
   });
 
   useEffect(() => {
-    // Simulate live updates
+    // Simulate live updates (less frequent for better performance)
     const interval = setInterval(() => {
       setStats(prev => ({
         ...prev,
-        equity: prev.equity + (Math.random() - 0.5) * 10,
-        drawdown: prev.drawdown + (Math.random() - 0.5) * 0.1,
+        equity: prev.equity + (Math.random() - 0.5) * 5,
+        drawdown: prev.drawdown + (Math.random() - 0.5) * 0.05,
       }));
-    }, 2000);
+    }, 3000);
     return () => clearInterval(interval);
   }, []);
 

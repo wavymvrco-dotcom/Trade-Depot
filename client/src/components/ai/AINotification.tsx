@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, memo } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -13,7 +13,7 @@ interface TradeReasoning {
   confidence: number;
 }
 
-export function AINotification({ 
+const AINotificationContent = memo(function AINotificationContent({ 
   onExecute,
   onCancel 
 }: { 
@@ -57,20 +57,20 @@ export function AINotification({
     return () => clearInterval(interval);
   }, [open, countdown]);
 
-  const handleExecute = () => {
+  const handleExecute = useCallback(() => {
     setOpen(false);
     onExecute();
-  };
+  }, [onExecute]);
 
-  const handleCancel = () => {
+  const handleCancel = useCallback(() => {
     setOpen(false);
     onCancel();
-  };
+  }, [onCancel]);
 
   if (!data) return null;
 
   return (
-    <AnimatePresence>
+    <AnimatePresence mode="wait">
       {open && (
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogContent className="bg-card/95 backdrop-blur-xl border-primary/20 p-0 overflow-hidden shadow-2xl shadow-primary/10 max-w-md gap-0">
@@ -160,4 +160,8 @@ export function AINotification({
       )}
     </AnimatePresence>
   );
+});
+
+export function AINotification(props: { onExecute: () => void; onCancel: () => void }) {
+  return <AINotificationContent {...props} />;
 }

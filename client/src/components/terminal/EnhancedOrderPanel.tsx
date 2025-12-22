@@ -26,8 +26,21 @@ const EnhancedOrderPanelContent = memo(function EnhancedOrderPanel() {
     return { slPips, tpPips, riskReward, riskAmount, rewardAmount };
   }, [slPrice, tpPrice, riskPercent]);
 
-  const handleLotDecrease = useCallback(() => setLotSize([Math.max(0.01, lotSize[0] - 0.01)]), [lotSize]);
-  const handleLotIncrease = useCallback(() => setLotSize([lotSize[0] + 0.01]), [lotSize]);
+  const handleLotDecrease = useCallback(() => {
+    setLotSize([Math.max(0.01, lotSize[0] - 0.01)]);
+  }, [lotSize]);
+  
+  const handleLotIncrease = useCallback(() => {
+    setLotSize([lotSize[0] + 0.01]);
+  }, [lotSize]);
+  
+  const handleSlPriceChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    setSlPrice(e.target.value);
+  }, []);
+  
+  const handleTpPriceChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    setTpPrice(e.target.value);
+  }, []);
 
   return (
     <>
@@ -77,11 +90,11 @@ const EnhancedOrderPanelContent = memo(function EnhancedOrderPanel() {
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 }} className="grid grid-cols-2 gap-4">
               <div className="space-y-1">
                 <Label className="text-xs text-muted-foreground">Stop Loss</Label>
-                <Input className="h-8 font-mono bg-background border-destructive/30 text-destructive" placeholder="0.00000" value={slPrice} onChange={(e) => setSlPrice(e.target.value)} />
+                <Input className="h-8 font-mono bg-background border-destructive/30 text-destructive" placeholder="0.00000" value={slPrice} onChange={handleSlPriceChange} />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs text-muted-foreground">Take Profit</Label>
-                <Input className="h-8 font-mono bg-background border-green-500/30 text-green-500" placeholder="0.00000" value={tpPrice} onChange={(e) => setTpPrice(e.target.value)} />
+                <Input className="h-8 font-mono bg-background border-green-500/30 text-green-500" placeholder="0.00000" value={tpPrice} onChange={handleTpPriceChange} />
               </div>
             </motion.div>
 
