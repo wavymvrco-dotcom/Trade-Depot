@@ -109,7 +109,7 @@ export default function Dashboard() {
     <AppLayout>
       <ResizablePanelGroup direction="horizontal" className="h-full">
         {/* Main Chart Area */}
-        <ResizablePanel defaultSize={75}>
+        <ResizablePanel defaultSize={65}>
           <ResizablePanelGroup direction="vertical">
             {/* Chart Container */}
             <ResizablePanel defaultSize={70} className="flex flex-col">
@@ -197,7 +197,7 @@ export default function Dashboard() {
         <ResizableHandle />
         
         {/* Right Sidebar: Order Entry */}
-        <ResizablePanel defaultSize={25} maxSize={30} minSize={20} className="bg-card">
+        <ResizablePanel defaultSize={35} maxSize={45} minSize={25} className="bg-card overflow-y-auto">
           <EnhancedOrderPanel />
         </ResizablePanel>
       </ResizablePanelGroup>
