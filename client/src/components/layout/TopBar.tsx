@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
-import { LineChart, TrendingUp, DollarSign, Percent, AlertCircle } from "lucide-react";
+import { LineChart, TrendingUp, DollarSign, Percent, AlertCircle, Menu } from "lucide-react";
 import { motion } from "framer-motion";
+import { Button } from "@/components/ui/button";
 
-export function TopBar() {
+export function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
   const [stats, setStats] = useState({
     balance: 10450.20,
     equity: 10432.50,
@@ -26,7 +27,17 @@ export function TopBar() {
   const equityPercent = (equityChange / stats.balance) * 100;
 
   return (
-    <div className="h-16 border-b border-border bg-card/40 glass backdrop-blur-md flex items-center justify-between px-6 gap-8">
+    <div className="h-16 border-b border-border bg-card/40 glass backdrop-blur-md flex items-center justify-between px-4 md:px-6 gap-4 md:gap-8">
+      {/* Mobile Menu Button */}
+      <Button
+        variant="ghost"
+        size="icon"
+        className="md:hidden h-10 w-10"
+        onClick={onMenuClick}
+      >
+        <Menu className="h-5 w-5" />
+      </Button>
+
       {/* Logo */}
       <div className="flex items-center gap-2 mr-4">
         <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-accent flex items-center justify-center animate-pulse-soft">
@@ -36,7 +47,7 @@ export function TopBar() {
       </div>
 
       {/* Live Stats */}
-      <div className="flex-1 flex items-center gap-8 text-xs">
+      <div className="flex-1 flex items-center gap-2 md:gap-8 text-xs overflow-x-auto">
         {/* Balance */}
         <motion.div
           initial={{ opacity: 0, x: -10 }}

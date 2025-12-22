@@ -7,16 +7,19 @@ import {
   LineChart, 
   Bot, 
   Bell,
-  HelpCircle 
+  HelpCircle,
+  Menu,
+  X
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { TopBar } from "./TopBar";
 import { KeyboardShortcuts } from "../terminal/KeyboardShortcuts";
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const [notificationCount, setNotificationCount] = useState(3);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const navItems = [
     { icon: LayoutDashboard, label: "Terminal", path: "/" },
@@ -28,11 +31,32 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex h-screen bg-background text-foreground flex-col overflow-hidden">
-      <TopBar />
+      <TopBar onMenuClick={() => setSidebarOpen(!sidebarOpen)} />
       
-      <div className="flex flex-1 min-h-0 overflow-x-auto">
+      <div className="flex flex-1 min-h-0 overflow-x-auto relative">
+        {/* Mobile Overlay */}
+        <AnimatePresence>
+          {sidebarOpen && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/50 z-40 md:hidden"
+              onClick={() => setSidebarOpen(false)}
+            />
+          )}
+        </AnimatePresence>
+
         {/* Sidebar */}
-        <aside className="w-16 border-r border-border flex flex-col items-center py-4 gap-4 bg-card/50 backdrop-blur-sm z-50 sticky top-0">
+        <motion.aside 
+          initial={false}
+          animate={{ x: sidebarOpen ? 0 : -80 }}
+          transition={{ duration: 0.2 }}
+          className={cn(
+            "w-16 border-r border-border flex flex-col items-center py-4 gap-4 bg-card/50 backdrop-blur-sm z-50 sticky top-0",
+            "md:translate-x-0 absolute md:relative h-full md:h-auto"
+          )}
+        >
           <motion.div 
             initial={{ scale: 0 }}
             animate={{ scale: 1 }}
@@ -65,6 +89,19 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               </Link>
             </motion.div>
           ))}
+
+          {/* Close button on mobile */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.2 }}
+            className="md:hidden mt-auto"
+            onClick={() => setSidebarOpen(false)}
+          >
+            <div className="w-10 h-10 rounded-md flex items-center justify-center text-muted-foreground hover:bg-muted cursor-pointer transition-colors duration-150">
+              <X className="w-5 h-5" />
+            </div>
+          </motion.div>
 
           <div className="mt-auto space-y-2">
             <motion.div
@@ -101,7 +138,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               </span>
             </motion.div>
           </div>
-        </aside>
+        </motion.aside>
 
         {/* Main Content */}
         <main className="flex-1 flex flex-col min-w-0 overflow-hidden relative">

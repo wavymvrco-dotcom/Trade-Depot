@@ -44,7 +44,7 @@ const EnhancedOrderPanelContent = memo(function EnhancedOrderPanel() {
 
   return (
     <>
-      <div className="min-h-full flex flex-col p-6 space-y-6">
+      <div className="h-full overflow-y-auto flex flex-col p-4 md:p-6 space-y-4 md:space-y-6">
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-1">
           <h2 className="font-bold text-lg">Order Execution</h2>
           <div className="flex justify-between items-center text-xs text-muted-foreground">
