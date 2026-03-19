@@ -205,16 +205,11 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
 
-  // --- Integration Status (all three at once) ---
+  // --- Integration Status (all integrations at once) ---
   app.get("/api/settings/status", async (req: Request, res: Response) => {
     const userId = (req.session as any)?.userId || DEMO_USER_ID;
     const s = await storage.getUserSettings(userId);
     res.json({
-      perplexity: {
-        connected: s?.perplexityConnected ?? false,
-        connectedAt: s?.perplexityConnectedAt ?? null,
-        hasKey: !!(s?.perplexityApiKey),
-      },
       broker: {
         connected: s?.brokerConnected ?? false,
         connectedAt: s?.brokerConnectedAt ?? null,
@@ -225,6 +220,14 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         connected: s?.tradingviewConnected ?? false,
         connectedAt: s?.tradingviewConnectedAt ?? null,
         username: s?.tradingViewUser ?? null,
+      },
+      ai: {
+        selectedProvider: s?.selectedAiProvider ?? "none",
+        openai: { connected: s?.openaiConnected ?? false, connectedAt: s?.openaiConnectedAt ?? null, hasKey: !!(s?.openaiApiKey) },
+        anthropic: { connected: s?.anthropicConnected ?? false, connectedAt: s?.anthropicConnectedAt ?? null, hasKey: !!(s?.anthropicApiKey) },
+        gemini: { connected: s?.geminiConnected ?? false, connectedAt: s?.geminiConnectedAt ?? null, hasKey: !!(s?.geminiApiKey) },
+        groq: { connected: s?.groqConnected ?? false, connectedAt: s?.groqConnectedAt ?? null, hasKey: !!(s?.groqApiKey) },
+        perplexity: { connected: s?.perplexityConnected ?? false, connectedAt: s?.perplexityConnectedAt ?? null, hasKey: !!(s?.perplexityApiKey) },
       },
     });
   });
@@ -268,45 +271,115 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
 
-  // --- Test Perplexity Connection ---
-  app.post("/api/settings/test-perplexity", async (req: Request, res: Response) => {
+  // --- Test AI Provider (unified — real HTTPS calls to each provider) ---
+  app.post("/api/settings/test-ai", async (req: Request, res: Response) => {
     const userId = (req.session as any)?.userId || DEMO_USER_ID;
-    const { apiKey } = req.body;
-    const keyToTest = apiKey || (await storage.getUserSettings(userId))?.perplexityApiKey;
+    const { provider, apiKey } = req.body;
 
-    if (!keyToTest) {
-      return res.status(400).json({ connected: false, message: "No API key provided." });
+    if (!provider || !apiKey?.trim()) {
+      return res.json({ connected: false, message: "Provider and API key are required." });
     }
+
+    const key = apiKey.trim();
 
     try {
-      const response = await fetch("https://api.perplexity.ai/chat/completions", {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${keyToTest}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: "llama-3.1-sonar-small-128k-online",
-          messages: [{ role: "user", content: "ping" }],
-          max_tokens: 5,
-        }),
-      });
+      let connected = false;
+      let message = "";
+      let model = "";
+      const settingsPatch: any = { userId, selectedAiProvider: provider };
 
-      if (response.ok) {
-        await storage.upsertUserSettings({
-          userId,
-          perplexityApiKey: keyToTest,
-          perplexityConnected: true,
-          perplexityConnectedAt: new Date(),
-        } as any);
-        return res.json({ connected: true, message: "Perplexity AI connected successfully.", model: "llama-3.1-sonar-small-128k-online" });
+      if (provider === "openai") {
+        const r = await fetch("https://api.openai.com/v1/models", {
+          headers: { "Authorization": `Bearer ${key}` },
+        });
+        if (r.ok) {
+          const data: any = await r.json();
+          const models = data?.data?.map((m: any) => m.id).filter((id: string) => id.includes("gpt")) ?? [];
+          model = models.find((m: string) => m.includes("gpt-4o")) || models[0] || "gpt-3.5-turbo";
+          connected = true; message = `OpenAI connected. ${models.length} GPT models available. Using ${model}.`;
+          settingsPatch.openaiApiKey = key; settingsPatch.openaiConnected = true; settingsPatch.openaiConnectedAt = new Date();
+        } else {
+          const err: any = await r.json().catch(() => ({}));
+          message = err?.error?.message || "Invalid OpenAI API key.";
+        }
+
+      } else if (provider === "anthropic") {
+        const r = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+          body: JSON.stringify({ model: "claude-3-haiku-20240307", max_tokens: 5, messages: [{ role: "user", content: "ping" }] }),
+        });
+        if (r.ok) {
+          model = "claude-3-haiku-20240307";
+          connected = true; message = `Anthropic Claude connected. Using ${model}.`;
+          settingsPatch.anthropicApiKey = key; settingsPatch.anthropicConnected = true; settingsPatch.anthropicConnectedAt = new Date();
+        } else {
+          const err: any = await r.json().catch(() => ({}));
+          message = err?.error?.message || "Invalid Anthropic API key.";
+        }
+
+      } else if (provider === "gemini") {
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
+        if (r.ok) {
+          const data: any = await r.json();
+          const models = data?.models?.map((m: any) => m.name) ?? [];
+          model = models.find((m: string) => m.includes("gemini-1.5")) || models[0] || "gemini-1.5-flash";
+          connected = true; message = `Google Gemini connected. ${models.length} models available. Using ${model.replace("models/", "")}.`;
+          settingsPatch.geminiApiKey = key; settingsPatch.geminiConnected = true; settingsPatch.geminiConnectedAt = new Date();
+        } else {
+          const err: any = await r.json().catch(() => ({}));
+          message = err?.error?.message || "Invalid Google Gemini API key.";
+        }
+
+      } else if (provider === "groq") {
+        const r = await fetch("https://api.groq.com/openai/v1/models", {
+          headers: { "Authorization": `Bearer ${key}` },
+        });
+        if (r.ok) {
+          const data: any = await r.json();
+          const models = data?.data?.map((m: any) => m.id) ?? [];
+          model = models.find((m: string) => m.includes("llama")) || models[0] || "llama-3.1-70b";
+          connected = true; message = `Groq connected. ${models.length} models available. Using ${model}.`;
+          settingsPatch.groqApiKey = key; settingsPatch.groqConnected = true; settingsPatch.groqConnectedAt = new Date();
+        } else {
+          const err: any = await r.json().catch(() => ({}));
+          message = err?.error?.message || "Invalid Groq API key.";
+        }
+
+      } else if (provider === "perplexity") {
+        const r = await fetch("https://api.perplexity.ai/chat/completions", {
+          method: "POST",
+          headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ model: "llama-3.1-sonar-small-128k-online", messages: [{ role: "user", content: "ping" }], max_tokens: 5 }),
+        });
+        if (r.ok) {
+          model = "llama-3.1-sonar-small-128k-online";
+          connected = true; message = `Perplexity AI connected. Using ${model}.`;
+          settingsPatch.perplexityApiKey = key; settingsPatch.perplexityConnected = true; settingsPatch.perplexityConnectedAt = new Date();
+        } else {
+          const err: any = await r.json().catch(() => ({}));
+          message = err?.error?.message || "Invalid Perplexity API key.";
+        }
+
       } else {
-        const err = await response.json().catch(() => ({}));
-        return res.json({ connected: false, message: (err as any)?.error?.message || "Invalid API key." });
+        return res.json({ connected: false, message: "Unknown provider." });
       }
+
+      if (connected) {
+        await storage.upsertUserSettings(settingsPatch);
+      }
+
+      return res.json({ connected, message, model, provider });
     } catch (e: any) {
-      return res.json({ connected: false, message: "Connection failed. Check your key and try again." });
+      return res.json({ connected: false, message: `Connection error: ${e.message || "Network unreachable"}` });
     }
+  });
+
+  // Keep legacy endpoint for backward compat
+  app.post("/api/settings/test-perplexity", async (req: Request, res: Response) => {
+    req.body.provider = "perplexity";
+    req.body.apiKey = req.body.apiKey || req.body.key;
+    return res.redirect(307, "/api/settings/test-ai");
   });
 
   // --- Test Broker Connection ---

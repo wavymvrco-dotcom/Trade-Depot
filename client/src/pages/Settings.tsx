@@ -21,10 +21,26 @@ import { formatDistanceToNow } from "date-fns";
 
 type TestStatus = "idle" | "testing" | "connected" | "failed";
 
+const AI_PROVIDER_LIST = [
+  { id: "openai", name: "OpenAI", model: "GPT-4o", color: "text-emerald-400", placeholder: "sk-proj-...", hint: "Get key at platform.openai.com → API Keys", logo: "🤖" },
+  { id: "anthropic", name: "Anthropic", model: "Claude 3.5", color: "text-amber-400", placeholder: "sk-ant-...", hint: "Get key at console.anthropic.com", logo: "🧠" },
+  { id: "gemini", name: "Google Gemini", model: "Gemini 1.5 Pro", color: "text-blue-400", placeholder: "AIzaSy...", hint: "Get key at aistudio.google.com", logo: "✨" },
+  { id: "groq", name: "Groq", model: "Llama 3.1 70B", color: "text-orange-400", placeholder: "gsk_...", hint: "Get key at console.groq.com", logo: "⚡" },
+  { id: "perplexity", name: "Perplexity", model: "Sonar Online", color: "text-violet-400", placeholder: "pplx-...", hint: "Get key at perplexity.ai/settings/api", logo: "🔍" },
+];
+
+interface AIProviderStatus {
+  connected: boolean; connectedAt: string | null; hasKey: boolean;
+}
+
 interface IntegrationStatus {
-  perplexity: { connected: boolean; connectedAt: string | null; hasKey: boolean };
   broker: { connected: boolean; connectedAt: string | null; brokerType: string; account: string | null };
   tradingview: { connected: boolean; connectedAt: string | null; username: string | null };
+  ai: {
+    selectedProvider: string;
+    openai: AIProviderStatus; anthropic: AIProviderStatus; gemini: AIProviderStatus;
+    groq: AIProviderStatus; perplexity: AIProviderStatus;
+  };
 }
 
 export default function Settings() {
@@ -39,8 +55,6 @@ export default function Settings() {
 
   // Form state
   const [tvUsername, setTvUsername] = useState("");
-  const [perplexityKey, setPerplexityKey] = useState("");
-  const [showKey, setShowKey] = useState(false);
   const [brokerType, setBrokerType] = useState("demo");
   const [mql5Account, setMql5Account] = useState("");
   const [mql5Password, setMql5Password] = useState("");
@@ -56,10 +70,16 @@ export default function Settings() {
   // Per-integration test state
   const [tvStatus, setTvStatus] = useState<TestStatus>("idle");
   const [tvMsg, setTvMsg] = useState("");
-  const [pxStatus, setPxStatus] = useState<TestStatus>("idle");
-  const [pxMsg, setPxMsg] = useState("");
   const [bkStatus, setBkStatus] = useState<TestStatus>("idle");
   const [bkMsg, setBkMsg] = useState("");
+
+  // AI provider state
+  const [aiKeys, setAiKeys] = useState<Record<string, string>>({});
+  const [aiKeyVisibility, setAiKeyVisibility] = useState<Record<string, boolean>>({});
+  const [aiProviderStatuses, setAiProviderStatuses] = useState<Record<string, TestStatus>>({
+    openai: "idle", anthropic: "idle", gemini: "idle", groq: "idle", perplexity: "idle",
+  });
+  const [aiMsgs, setAiMsgs] = useState<Record<string, string>>({});
 
   const loadStatus = async () => {
     setLoadingStatus(true);
@@ -67,12 +87,24 @@ export default function Settings() {
       const res = await apiRequest("GET", "/api/settings/status");
       const data: IntegrationStatus = await res.json();
       setIntegrations(data);
-      if (data.tradingview.connected) setTvStatus("connected");
-      if (data.perplexity.connected) setPxStatus("connected");
-      if (data.broker.connected) setBkStatus("connected");
+      if (data.tradingview?.connected) setTvStatus("connected");
+      if (data.broker?.connected) setBkStatus("connected");
     } catch { /* ignore */ } finally {
       setLoadingStatus(false);
     }
+  };
+
+  const testAiProvider = async (providerId: string) => {
+    const key = aiKeys[providerId]?.trim();
+    if (!key) { setAiMsgs(p => ({ ...p, [providerId]: "Enter your API key first." })); setAiProviderStatuses(p => ({ ...p, [providerId]: "failed" })); return; }
+    setAiProviderStatuses(p => ({ ...p, [providerId]: "testing" })); setAiMsgs(p => ({ ...p, [providerId]: "" }));
+    try {
+      const res = await apiRequest("POST", "/api/settings/test-ai", { provider: providerId, apiKey: key });
+      const data = await res.json();
+      setAiProviderStatuses(p => ({ ...p, [providerId]: data.connected ? "connected" : "failed" }));
+      setAiMsgs(p => ({ ...p, [providerId]: data.message }));
+      if (data.connected) { await loadStatus(); refetch(); toast({ title: `${data.provider || providerId} connected!`, description: data.message, className: "border-green-500/50" }); }
+    } catch { setAiProviderStatuses(p => ({ ...p, [providerId]: "failed" })); setAiMsgs(p => ({ ...p, [providerId]: "Network error. Try again." })); }
   };
 
   useEffect(() => {
@@ -82,7 +114,6 @@ export default function Settings() {
   useEffect(() => {
     if (settings) {
       setTvUsername(settings.tradingViewUser ?? "");
-      setPerplexityKey(settings.perplexityApiKey ?? "");
       setBrokerType(settings.brokerType ?? "demo");
       setMql5Account(settings.mql5Account ?? "");
       setMql5Password(settings.mql5Password ?? "");
@@ -103,18 +134,6 @@ export default function Settings() {
       setTvMsg(data.message);
       if (data.connected) { await loadStatus(); refetch(); toast({ title: "TradingView linked!", description: data.message, className: "border-green-500/50" }); }
     } catch { setTvStatus("failed"); setTvMsg("Network error. Try again."); }
-  };
-
-  const testPerplexity = async () => {
-    if (!perplexityKey.trim()) { setPxStatus("failed"); setPxMsg("Enter your API key first."); return; }
-    setPxStatus("testing"); setPxMsg("");
-    try {
-      const res = await apiRequest("POST", "/api/settings/test-perplexity", { apiKey: perplexityKey.trim() });
-      const data = await res.json();
-      setPxStatus(data.connected ? "connected" : "failed");
-      setPxMsg(data.message);
-      if (data.connected) { await loadStatus(); refetch(); toast({ title: "Perplexity AI connected!", description: data.message, className: "border-green-500/50" }); }
-    } catch { setPxStatus("failed"); setPxMsg("Network error. Try again."); }
   };
 
   const testBroker = async () => {
@@ -274,7 +293,7 @@ export default function Settings() {
                 </div>
               </motion.div>
 
-              {/* ── Perplexity AI ── */}
+              {/* ── AI Providers ── */}
               <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}
                 className="bg-card/50 border border-border rounded-xl overflow-hidden mb-3">
                 <div className="px-5 py-4 border-b border-border/60 bg-card/30 flex items-center justify-between">
@@ -283,50 +302,85 @@ export default function Settings() {
                       <Bot className="w-4 h-4 text-violet-400" />
                     </div>
                     <div>
-                      <p className="font-semibold text-sm">Perplexity AI</p>
+                      <p className="font-semibold text-sm">AI Providers</p>
                       <p className="text-[11px] text-muted-foreground">
-                        {integrations?.perplexity.hasKey
-                          ? (integrations.perplexity.connected ? "llama-3.1-sonar-small-128k-online" : "Key saved — not verified")
-                          : "No API key"}
+                        {integrations?.ai.selectedProvider && integrations.ai.selectedProvider !== "none"
+                          ? `Active: ${integrations.ai.selectedProvider.charAt(0).toUpperCase() + integrations.ai.selectedProvider.slice(1)}`
+                          : "No provider connected"}
                       </p>
                     </div>
                   </div>
-                  <StatusPill status={pxStatus} connectedAt={integrations?.perplexity.connectedAt} />
-                </div>
-                <div className="p-5 space-y-3">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">API Key</Label>
-                    <div className="flex gap-2">
-                      <div className="relative flex-1">
-                        <Input
-                          type={showKey ? "text" : "password"}
-                          placeholder="pplx-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-                          value={perplexityKey}
-                          onChange={(e) => { setPerplexityKey(e.target.value); setPxStatus("idle"); setPxMsg(""); }}
-                          className="h-10 bg-background/60 font-mono text-sm pr-9"
-                          data-testid="input-perplexity-key"
-                        />
-                        <button onClick={() => setShowKey(!showKey)} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-                          {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                        </button>
-                      </div>
-                      <Button
-                        onClick={testPerplexity}
-                        disabled={pxStatus === "testing" || !perplexityKey.trim()}
-                        className={cn("h-10 px-4 gap-2 shrink-0", pxStatus === "connected" && "bg-green-600 hover:bg-green-700")}
-                        data-testid="button-test-perplexity"
-                      >
-                        {pxStatus === "testing" ? <Loader2 className="w-4 h-4 animate-spin" />
-                          : pxStatus === "connected" ? <CheckCircle2 className="w-4 h-4" />
-                          : <PlugZap className="w-4 h-4" />}
-                        {pxStatus === "testing" ? "Testing…" : pxStatus === "connected" ? "Connected" : "Test & Save"}
-                      </Button>
+                  {integrations?.ai.selectedProvider && integrations.ai.selectedProvider !== "none" && (
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-green-400">
+                      <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" /> Active
                     </div>
-                    <p className="text-[11px] text-muted-foreground">
-                      Get your key at <span className="text-primary font-medium">perplexity.ai/settings/api</span>. Requires a Pro plan.
-                    </p>
-                  </div>
-                  <FeedbackBar status={pxStatus} msg={pxMsg} />
+                  )}
+                </div>
+                <div className="divide-y divide-border/50">
+                  {AI_PROVIDER_LIST.map((p) => {
+                    const provStatus = aiProviderStatuses[p.id];
+                    const savedStatus = integrations?.ai[p.id as keyof typeof integrations.ai] as any;
+                    const isConnected = provStatus === "connected" || (provStatus === "idle" && savedStatus?.connected);
+                    const displayStatus: TestStatus = provStatus !== "idle" ? provStatus : (savedStatus?.connected ? "connected" : "idle");
+                    const connectedAt = savedStatus?.connectedAt;
+
+                    return (
+                      <div key={p.id} className="p-4">
+                        <div className="flex items-center justify-between mb-3">
+                          <div className="flex items-center gap-2.5">
+                            <span className="text-lg">{p.logo}</span>
+                            <div>
+                              <p className="font-semibold text-sm">{p.name}</p>
+                              <p className={cn("text-[11px] font-medium", p.color)}>{p.model}</p>
+                            </div>
+                          </div>
+                          <StatusPill status={displayStatus} connectedAt={connectedAt} />
+                        </div>
+                        <div className="flex gap-2">
+                          <div className="relative flex-1">
+                            <Input
+                              type={aiKeyVisibility[p.id] ? "text" : "password"}
+                              placeholder={p.placeholder}
+                              value={aiKeys[p.id] || ""}
+                              onChange={(e) => { setAiKeys(prev => ({ ...prev, [p.id]: e.target.value })); setAiProviderStatuses(prev => ({ ...prev, [p.id]: "idle" })); setAiMsgs(prev => ({ ...prev, [p.id]: "" })); }}
+                              className="h-10 bg-background/60 font-mono text-xs pr-9"
+                              data-testid={`input-ai-key-${p.id}`}
+                            />
+                            <button onClick={() => setAiKeyVisibility(prev => ({ ...prev, [p.id]: !prev[p.id] }))} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                              {aiKeyVisibility[p.id] ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                            </button>
+                          </div>
+                          <Button
+                            size="sm"
+                            onClick={() => testAiProvider(p.id)}
+                            disabled={provStatus === "testing" || !aiKeys[p.id]?.trim()}
+                            className={cn("h-10 px-3 gap-1.5 shrink-0 text-xs", isConnected && "bg-green-600 hover:bg-green-700")}
+                            data-testid={`button-test-ai-${p.id}`}
+                          >
+                            {provStatus === "testing" ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              : isConnected ? <CheckCircle2 className="w-3.5 h-3.5" />
+                              : <PlugZap className="w-3.5 h-3.5" />}
+                            {provStatus === "testing" ? "Testing…" : isConnected ? "Re-test" : "Test & Save"}
+                          </Button>
+                        </div>
+                        {aiMsgs[p.id] && (
+                          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+                            className={cn("text-xs mt-1.5 flex items-center gap-1",
+                              displayStatus === "connected" ? "text-green-400" : "text-red-400"
+                            )}>
+                            {displayStatus === "connected" ? <CheckCircle2 className="w-3 h-3" /> : <AlertCircle className="w-3 h-3" />}
+                            {aiMsgs[p.id]}
+                          </motion.p>
+                        )}
+                        {!aiMsgs[p.id] && savedStatus?.connected && (
+                          <p className="text-[11px] text-muted-foreground mt-1">Key saved. Enter a new key above to update.</p>
+                        )}
+                        {!savedStatus?.connected && !aiMsgs[p.id] && (
+                          <p className="text-[11px] text-muted-foreground mt-1">{p.hint}</p>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </motion.div>
 
