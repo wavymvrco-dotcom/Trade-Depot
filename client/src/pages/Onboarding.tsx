@@ -287,6 +287,21 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
                 <p className="text-xs text-muted-foreground flex items-center gap-1.5">
                   <Lock className="w-3.5 h-3.5 shrink-0" /> All credentials are encrypted and stored only on your account. Never shared.
                 </p>
+
+                <div className="text-center pt-1">
+                  <button
+                    type="button"
+                    data-testid="button-skip-onboarding"
+                    onClick={() => {
+                      localStorage.setItem("tradeai_onboarded", "true");
+                      fetch("/api/settings/complete-onboarding", { method: "POST", credentials: "include" }).catch(() => {});
+                      onComplete?.();
+                    }}
+                    className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors"
+                  >
+                    Already set up? Skip and enter the app →
+                  </button>
+                </div>
               </motion.div>
             )}
 
