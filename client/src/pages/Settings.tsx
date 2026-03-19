@@ -114,6 +114,35 @@ export default function Settings() {
               transition={{ delay: 0.2 }}
               className="bg-card/50 border border-border rounded-lg p-6 space-y-6"
             >
+              <h2 className="text-lg font-bold flex items-center gap-2 text-destructive">
+                <SettingsIcon className="w-5 h-5" />
+                App Data
+              </h2>
+              
+              <div className="p-4 bg-background/50 rounded border border-border flex items-center justify-between">
+                <div>
+                  <Label className="font-semibold">Reset Setup Wizard</Label>
+                  <p className="text-xs text-muted-foreground">Clear data and restart the onboarding process</p>
+                </div>
+                <Button 
+                  variant="destructive" 
+                  size="sm"
+                  onClick={() => {
+                    localStorage.removeItem('tradeai_onboarded');
+                    window.location.href = '/onboarding';
+                  }}
+                >
+                  Restart Setup
+                </Button>
+              </div>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.2 }}
+              className="bg-card/50 border border-border rounded-lg p-6 space-y-6"
+            >
               <h2 className="text-lg font-bold flex items-center gap-2">
                 <Key className="w-5 h-5 text-accent" />
                 Broker & API Credentials
