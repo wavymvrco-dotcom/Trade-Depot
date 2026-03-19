@@ -90,25 +90,54 @@
 
 /* Light mode override */
 html.light {
-  --background: 0 0% 98%;
-  --foreground: 240 10% 10%;
+  --background: 210 20% 96%;
+  --foreground: 220 20% 12%;
   --card: 0 0% 100%;
-  --card-foreground: 240 10% 10%;
+  --card-foreground: 220 20% 12%;
   --popover: 0 0% 100%;
-  --popover-foreground: 240 10% 10%;
-  --primary: 190 80% 40%;
+  --popover-foreground: 220 20% 12%;
+  --primary: 190 80% 38%;
   --primary-foreground: 0 0% 100%;
-  --secondary: 240 5% 92%;
-  --secondary-foreground: 240 10% 20%;
-  --muted: 240 5% 90%;
-  --muted-foreground: 240 5% 45%;
-  --accent: 47 95% 48%;
+  --secondary: 210 15% 89%;
+  --secondary-foreground: 220 20% 18%;
+  --muted: 210 15% 91%;
+  --muted-foreground: 220 10% 42%;
+  --accent: 47 95% 45%;
   --accent-foreground: 0 0% 10%;
-  --destructive: 0 80% 55%;
+  --destructive: 0 80% 52%;
   --destructive-foreground: 0 0% 100%;
-  --border: 240 5% 84%;
-  --input: 240 5% 88%;
-  --ring: 190 80% 40%;
+  --border: 210 15% 82%;
+  --input: 0 0% 100%;
+  --ring: 190 80% 38%;
+  --buy: 142 70% 38%;
+  --sell: 0 80% 52%;
+}
+
+html.light .bg-card\/30,
+html.light .bg-card\/50,
+html.light .bg-card\/70 {
+  background-color: hsl(0 0% 100% / 0.9) !important;
+}
+
+html.light .bg-muted\/20,
+html.light .bg-muted\/30 {
+  background-color: hsl(210 15% 91% / 0.6) !important;
+}
+
+html.light .border-border\/50,
+html.light .border-border\/60 {
+  border-color: hsl(210 15% 78%) !important;
+}
+
+html.light .text-muted-foreground {
+  color: hsl(220 10% 40%) !important;
+}
+
+html.light select,
+html.light textarea {
+  background-color: hsl(0 0% 100%);
+  color: hsl(220 20% 12%);
+  border-color: hsl(210 15% 82%);
 }
 
 body {

@@ -1,19 +1,25 @@
 import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
+import bcrypt from "bcrypt";
 import { storage } from "./storage";
 import { generateAiSignal, getMarketPrices } from "./ai-engine";
 import { fetchLivePrices, verifyPolygonConnection, getMarketDataStatus } from "./marketdata";
 import { fetchEconomicCalendar } from "./calendar";
-import { insertStrategySchema, insertPositionSchema, insertUserSchema, insertPriceAlertSchema, insertNotificationSchema } from "@shared/schema";
+import { insertStrategySchema, insertPositionSchema, insertUserSchema, insertPriceAlertSchema, insertNotificationSchema, insertTradeJournalSchema } from "@shared/schema";
 import { z } from "zod";
+
+const BCRYPT_ROUNDS = 12;
 
 const DEMO_USER_ID = "demo-user-001";
 
 async function ensureDemoUser() {
-  const existing = await storage.getUser(DEMO_USER_ID);
-  if (!existing) {
-    await storage.createUser({ username: "demo", password: "demo123" });
-  }
+  try {
+    const existing = await storage.getUserByUsername("demo");
+    if (!existing) {
+      const hashed = await bcrypt.hash("demo123", BCRYPT_ROUNDS);
+      await storage.createUser({ username: "demo", password: hashed });
+    }
+  } catch {}
 }
 
 export async function registerRoutes(httpServer: Server, app: Express): Promise<Server> {
@@ -23,10 +29,21 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.post("/api/auth/login", async (req: Request, res: Response) => {
     try {
       const { username, password } = req.body;
-      const user = await storage.getUserByUsername(username);
-      if (!user || user.password !== password) {
-        return res.status(401).json({ message: "Invalid credentials" });
+      const user = await storage.getUserByUsername(username?.trim());
+      if (!user) return res.status(401).json({ message: "Invalid credentials" });
+      // Support both bcrypt-hashed and plain-text (legacy) passwords
+      let valid = false;
+      if (user.password.startsWith("$2")) {
+        valid = await bcrypt.compare(password, user.password);
+      } else {
+        valid = user.password === password;
+        // Upgrade legacy plain-text to hash on successful login
+        if (valid) {
+          const hashed = await bcrypt.hash(password, BCRYPT_ROUNDS);
+          await storage.updateUserPassword(user.id, hashed);
+        }
       }
+      if (!valid) return res.status(401).json({ message: "Invalid credentials" });
       (req.session as any).userId = user.id;
       res.json({ id: user.id, username: user.username });
     } catch (e: any) {
@@ -37,9 +54,10 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.post("/api/auth/register", async (req: Request, res: Response) => {
     try {
       const data = insertUserSchema.parse(req.body);
-      const existing = await storage.getUserByUsername(data.username);
+      const existing = await storage.getUserByUsername(data.username.trim());
       if (existing) return res.status(409).json({ message: "Username already taken" });
-      const user = await storage.createUser(data);
+      const hashed = await bcrypt.hash(data.password, BCRYPT_ROUNDS);
+      const user = await storage.createUser({ ...data, username: data.username.trim(), password: hashed });
       (req.session as any).userId = user.id;
       res.json({ id: user.id, username: user.username });
     } catch (e: any) {
@@ -769,6 +787,70 @@ Respond ONLY with this JSON:
         medianReturn: parseFloat(((medianFinal - startBalance) / startBalance * 100).toFixed(1)),
       },
     });
+  });
+
+  // --- Watchlist ---
+  app.get("/api/watchlist", async (req: Request, res: Response) => {
+    const userId = (req.session as any)?.userId || DEMO_USER_ID;
+    const items = await storage.getWatchlist(userId);
+    res.json(items.map(i => i.symbol));
+  });
+
+  app.post("/api/watchlist", async (req: Request, res: Response) => {
+    const userId = (req.session as any)?.userId || DEMO_USER_ID;
+    const { symbols } = req.body;
+    if (!Array.isArray(symbols)) return res.status(400).json({ message: "symbols must be an array" });
+    await storage.setWatchlist(userId, symbols);
+    res.json({ ok: true });
+  });
+
+  app.post("/api/watchlist/add", async (req: Request, res: Response) => {
+    const userId = (req.session as any)?.userId || DEMO_USER_ID;
+    const { symbol } = req.body;
+    if (!symbol) return res.status(400).json({ message: "symbol required" });
+    const item = await storage.addToWatchlist({ userId, symbol: symbol.toUpperCase() });
+    res.json(item);
+  });
+
+  app.delete("/api/watchlist/:symbol", async (req: Request, res: Response) => {
+    const userId = (req.session as any)?.userId || DEMO_USER_ID;
+    await storage.removeFromWatchlist(userId, req.params.symbol.toUpperCase());
+    res.json({ ok: true });
+  });
+
+  // --- Trade Journal ---
+  app.get("/api/journal", async (req: Request, res: Response) => {
+    const userId = (req.session as any)?.userId || DEMO_USER_ID;
+    const entries = await storage.getTradeJournal(userId);
+    res.json(entries);
+  });
+
+  app.post("/api/journal", async (req: Request, res: Response) => {
+    try {
+      const userId = (req.session as any)?.userId || DEMO_USER_ID;
+      const data = insertTradeJournalSchema.parse({ ...req.body, userId });
+      const entry = await storage.createTradeJournalEntry(data);
+      res.json(entry);
+    } catch (e: any) {
+      res.status(400).json({ message: e.message });
+    }
+  });
+
+  app.patch("/api/journal/:id", async (req: Request, res: Response) => {
+    try {
+      const userId = (req.session as any)?.userId || DEMO_USER_ID;
+      const entry = await storage.updateTradeJournalEntry(req.params.id, userId, req.body);
+      if (!entry) return res.status(404).json({ message: "Not found" });
+      res.json(entry);
+    } catch (e: any) {
+      res.status(400).json({ message: e.message });
+    }
+  });
+
+  app.delete("/api/journal/:id", async (req: Request, res: Response) => {
+    const userId = (req.session as any)?.userId || DEMO_USER_ID;
+    await storage.deleteTradeJournalEntry(req.params.id, userId);
+    res.json({ ok: true });
   });
 
   return httpServer;

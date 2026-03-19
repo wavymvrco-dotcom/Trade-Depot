@@ -19,6 +19,7 @@ const Analytics  = lazy(() => import("@/pages/Analytics"));
 const Calendar   = lazy(() => import("@/pages/Calendar"));
 const Alerts     = lazy(() => import("@/pages/Alerts"));
 const Learn      = lazy(() => import("@/pages/Learn"));
+const Journal    = lazy(() => import("@/pages/Journal"));
 
 const Loader = () => (
   <div className="w-full h-screen bg-background flex items-center justify-center">
@@ -79,6 +80,7 @@ function Router() {
       <Route path="/calendar"><Suspense fallback={<Loader />}><Calendar /></Suspense></Route>
       <Route path="/alerts"><Suspense fallback={<Loader />}><Alerts /></Suspense></Route>
       <Route path="/learn"><Suspense fallback={<Loader />}><Learn /></Suspense></Route>
+      <Route path="/journal"><Suspense fallback={<Loader />}><Journal /></Suspense></Route>
       <Route path="/ai"><Suspense fallback={<Loader />}><AIAdvisor /></Suspense></Route>
       <Route path="/settings"><Suspense fallback={<Loader />}><Settings /></Suspense></Route>
       <Route component={NotFound} />

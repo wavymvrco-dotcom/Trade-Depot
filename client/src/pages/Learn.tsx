@@ -3,11 +3,146 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   ChevronDown, ChevronRight, BookOpen, Search, CheckCircle2,
   Circle, Clock, Trophy, Zap, TrendingUp, Brain, Shield,
-  BarChart2, Layers, Target, AlertTriangle, Star, Filter,
+  BarChart2, Layers, Target, AlertTriangle, Star, Filter, HelpCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { AppLayout } from "@/components/layout/AppLayout";
+
+// ─── Quiz System ───────────────────────────────────────────────────────────────
+
+type QuizQ = { q: string; options: string[]; correct: number; explanation: string };
+
+const QUIZZES: Record<string, QuizQ[]> = {
+  "forex-intro": [
+    { q: "What is the average daily trading volume in the forex market?", options: ["$750 billion","$7.5 trillion","$75 billion","$500 billion"], correct: 1, explanation: "Forex is the largest financial market with over $7.5 trillion traded daily — dwarfing all stock markets combined." },
+    { q: "How does the forex market operate?", options: ["On a central exchange like the NYSE","Over-the-counter (OTC) between participants","Only through government banks","Only on weekdays 9am–5pm"], correct: 1, explanation: "Forex is an OTC market, meaning trades happen directly between participants through a global network — not on a central exchange." },
+  ],
+  "pips": [
+    { q: "What is a pip for EUR/USD?", options: ["0.1","0.01","0.001","0.0001"], correct: 3, explanation: "For most pairs (excluding JPY), a pip is the 4th decimal place: 0.0001." },
+    { q: "If you trade 1 standard lot of EUR/USD, how much is each pip worth?", options: ["$1","$10","$100","$0.10"], correct: 1, explanation: "A standard lot = 100,000 units. For EUR/USD, each pip = $10." },
+  ],
+  "leverage": [
+    { q: "With 100:1 leverage and a $1,000 account, what position size can you control?", options: ["$1,000","$10,000","$100,000","$1,000,000"], correct: 2, explanation: "100:1 leverage means $1,000 controls $100,000 (1 standard lot). This amplifies both profits and losses." },
+    { q: "What leverage is safest for beginners?", options: ["500:1","200:1","100:1","10:1–20:1"], correct: 3, explanation: "Beginners should start with 10:1 to 20:1 maximum. High leverage can wipe accounts in minutes." },
+  ],
+  "market-orders": [
+    { q: "Which order type executes immediately at the current market price?", options: ["Limit order","Stop order","Market order","Stop-limit order"], correct: 2, explanation: "A market order fills immediately at whatever the current ask (buy) or bid (sell) price is." },
+    { q: "You want to buy EUR/USD only if the price drops to 1.0950. What order do you use?", options: ["Market order","Buy limit order","Buy stop order","Stop-loss order"], correct: 1, explanation: "A buy limit is placed below the current price — it only fills if price falls to your level or better." },
+  ],
+  "support-resistance": [
+    { q: "What happens when a resistance level is broken?", options: ["It disappears","It becomes a new support level","It becomes even stronger resistance","Price always continues higher"], correct: 1, explanation: "Role reversal: a broken resistance becomes the new support. Traders who missed the breakout buy on the pullback to that level." },
+    { q: "Why do round numbers like 1.1000 act as strong S/R levels?", options: ["Banks program them","Traders psychologically anchor to them","Regulators set these levels","Random statistical chance"], correct: 1, explanation: "Thousands of traders remember and place orders at round numbers — this collective behavior creates self-fulfilling S/R zones." },
+  ],
+  "rsi": [
+    { q: "What does RSI below 30 indicate?", options: ["Overbought — sell signal","Oversold — potential buy signal","Strong uptrend — add to position","The trend is ending"], correct: 1, explanation: "RSI below 30 = oversold. The asset may have fallen too fast. However, in a strong downtrend, RSI can stay below 30 for extended periods." },
+    { q: "What is RSI divergence?", options: ["RSI and MACD give different signals","Price makes new high but RSI makes lower high","RSI crossing the 50 level","RSI staying above 70 for days"], correct: 1, explanation: "Bearish divergence = price makes new high but RSI makes lower high. This shows momentum weakening and often precedes reversals." },
+  ],
+  "psychology": [
+    { q: "What is revenge trading?", options: ["Trading with a competitor","Taking impulsive trades to recover losses","Using high leverage","Trading without a stop loss"], correct: 1, explanation: "Revenge trading is taking impulsive trades after a loss to 'make it back quickly' — it compounds losses and is one of the top account-killers." },
+    { q: "What should you NEVER do to your stop loss once placed?", options: ["Check it regularly","Move it to breakeven","Move it further away from entry","Tell your broker about it"], correct: 2, explanation: "Moving your SL further away is a fatal mistake. Your initial SL was placed based on your analysis — expanding it takes more risk and breaks your plan." },
+  ],
+  "backtesting": [
+    { q: "What is overfitting (curve fitting) in backtesting?", options: ["Having too many trades","Optimizing parameters to fit past data so well it fails going forward","Running too many backtest simulations","Using the wrong time period"], correct: 1, explanation: "Overfitting happens when you optimize a strategy to look perfect on past data. It usually fails in live trading because it has no forward-looking edge." },
+    { q: "How many trades do you need for a statistically significant backtest?", options: ["10 trades","50 trades","200+ trades","1000+ trades only"], correct: 2, explanation: "You need at least 200+ trades for statistical significance. Fewer trades means your results could easily be due to random chance." },
+  ],
+};
+
+function QuizBlock({ subtopicId, onComplete }: { subtopicId: string; onComplete: () => void }) {
+  const questions = QUIZZES[subtopicId];
+  const [current, setCurrent] = useState(0);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [answered, setAnswered] = useState(false);
+  const [score, setScore] = useState(0);
+  const [done, setDone] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+
+  if (!questions || questions.length === 0) return null;
+
+  const q = questions[current];
+  const isCorrect = selected === q.correct;
+
+  const handleSelect = (idx: number) => {
+    if (answered) return;
+    setSelected(idx);
+    setAnswered(true);
+    if (idx === q.correct) setScore(s => s + 1);
+  };
+
+  const handleNext = () => {
+    if (current < questions.length - 1) {
+      setCurrent(c => c + 1);
+      setSelected(null);
+      setAnswered(false);
+    } else {
+      setDone(true);
+      if (score + (isCorrect ? 1 : 0) === questions.length) onComplete();
+    }
+  };
+
+  return (
+    <div className="mt-6 border border-primary/20 rounded-xl overflow-hidden">
+      <button onClick={() => setExpanded(!expanded)}
+        className="w-full flex items-center gap-2.5 p-4 text-left hover:bg-primary/5 transition-colors">
+        <HelpCircle className="w-4 h-4 text-primary shrink-0" />
+        <span className="font-semibold text-sm">Quick Quiz — Test Your Knowledge</span>
+        <span className="text-xs text-muted-foreground ml-auto">{questions.length} questions</span>
+        {expanded ? <ChevronDown className="w-4 h-4 text-muted-foreground" /> : <ChevronRight className="w-4 h-4 text-muted-foreground" />}
+      </button>
+      <AnimatePresence>
+        {expanded && (
+          <motion.div initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }} className="overflow-hidden">
+            <div className="p-4 pt-0 border-t border-border space-y-3">
+              {done ? (
+                <div className="text-center py-4 space-y-2">
+                  <p className="text-2xl font-bold">{score}/{questions.length}</p>
+                  <p className={cn("text-sm font-semibold", score === questions.length ? "text-green-400" : score >= questions.length / 2 ? "text-amber-400" : "text-red-400")}>
+                    {score === questions.length ? "🎯 Perfect!" : score >= questions.length / 2 ? "Good effort!" : "Review the material and try again"}
+                  </p>
+                  <button onClick={() => { setCurrent(0); setSelected(null); setAnswered(false); setScore(0); setDone(false); }}
+                    className="text-xs text-primary underline mt-1">Retry quiz</button>
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                    <span>Question {current + 1} of {questions.length}</span>
+                    <span>{score} correct so far</span>
+                  </div>
+                  <p className="text-sm font-semibold leading-snug">{q.q}</p>
+                  <div className="space-y-1.5">
+                    {q.options.map((opt, i) => (
+                      <button key={i} onClick={() => handleSelect(i)} disabled={answered}
+                        className={cn("w-full text-left text-xs px-3 py-2.5 rounded-lg border transition-all",
+                          !answered ? "border-border hover:border-primary/50 hover:bg-primary/5" :
+                          i === q.correct ? "border-green-500 bg-green-500/10 text-green-400" :
+                          i === selected ? "border-red-500 bg-red-500/10 text-red-400" :
+                          "border-border opacity-50"
+                        )}>
+                        <span className="font-medium mr-2">{String.fromCharCode(65 + i)}.</span>{opt}
+                        {answered && i === q.correct && <CheckCircle2 className="w-3.5 h-3.5 inline ml-1" />}
+                      </button>
+                    ))}
+                  </div>
+                  {answered && (
+                    <div className={cn("text-xs p-2.5 rounded-lg border", isCorrect ? "bg-green-500/8 border-green-500/20 text-green-300" : "bg-red-500/8 border-red-500/20 text-red-300")}>
+                      <p className="font-semibold mb-0.5">{isCorrect ? "✓ Correct!" : "✗ Not quite"}</p>
+                      <p className="text-muted-foreground">{q.explanation}</p>
+                    </div>
+                  )}
+                  {answered && (
+                    <button onClick={handleNext} className="w-full text-xs py-2 bg-primary/10 hover:bg-primary/20 text-primary rounded-lg font-semibold transition-colors">
+                      {current < questions.length - 1 ? "Next Question →" : "Finish Quiz"}
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
 
 // ─── Content ──────────────────────────────────────────────────────────────────
 
@@ -974,8 +1109,14 @@ export default function Learn() {
                 {/* Content */}
                 <div className="mb-8">{selected.sub.content}</div>
 
+                {/* Quiz */}
+                <QuizBlock
+                  subtopicId={selected.sub.id}
+                  onComplete={() => { if (!progress[selected.sub.id]) toggleRead(selected.sub.id); }}
+                />
+
                 {/* Key takeaways */}
-                <div className="bg-primary/6 border border-primary/20 rounded-xl p-4 mb-8">
+                <div className="bg-primary/6 border border-primary/20 rounded-xl p-4 mt-6 mb-8">
                   <p className="font-semibold text-sm text-primary mb-3 flex items-center gap-2">
                     <Star className="w-4 h-4" />Key Takeaways
                   </p>

@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Newspaper, Settings, LineChart,
   Bot, Bell, HelpCircle, Menu, X, Target, Zap,
   TrendingUp, TrendingDown, CheckCircle2, Clock,
-  CalendarDays, BarChart2, BellRing, Check, GraduationCap,
+  CalendarDays, BarChart2, BellRing, Check, GraduationCap, BookMarked,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
@@ -148,6 +148,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     { icon: Newspaper,       label: "News",      path: "/news" },
     { icon: Bot,             label: "AI Advisor",path: "/ai" },
     { icon: GraduationCap,   label: "Learn",     path: "/learn" },
+    { icon: BookMarked,      label: "Journal",   path: "/journal" },
     { icon: Settings,        label: "Settings",  path: "/settings" },
   ];
 
@@ -176,11 +177,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
         <motion.aside
           initial={false}
-          animate={{ x: sidebarOpen ? 0 : -80 }}
-          transition={{ duration: 0.2 }}
+          animate={{ x: sidebarOpen ? 0 : "-100%" }}
+          transition={{ duration: 0.22, ease: "easeInOut" }}
           className={cn(
-            "w-16 border-r border-border flex flex-col items-center py-4 gap-1 bg-card/50 backdrop-blur-sm z-50 sticky top-0",
-            "md:translate-x-0 absolute md:relative h-full md:h-auto overflow-y-auto"
+            "w-16 border-r border-border flex flex-col items-center py-4 gap-1 bg-card/50 backdrop-blur-sm z-50",
+            "absolute md:relative md:translate-x-0 h-full overflow-y-auto"
           )}
         >
           <motion.div

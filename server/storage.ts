@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { users, strategies, positions, aiSignals, userSettings, priceAlerts, notifications } from "@shared/schema";
+import { users, strategies, positions, aiSignals, userSettings, priceAlerts, notifications, watchlist, tradeJournal } from "@shared/schema";
 import type {
   User, InsertUser,
   Strategy, InsertStrategy,
@@ -8,6 +8,8 @@ import type {
   UserSettings, InsertUserSettings,
   PriceAlert, InsertPriceAlert,
   Notification, InsertNotification,
+  WatchlistItem, InsertWatchlistItem,
+  TradeJournal, InsertTradeJournal,
 } from "@shared/schema";
 import { eq, desc, and, asc, sql, lt, gt } from "drizzle-orm";
 
@@ -16,6 +18,7 @@ export interface IStorage {
   getUserByUsername(username: string): Promise<User | undefined>;
   getAllUsers(): Promise<User[]>;
   createUser(user: InsertUser): Promise<User>;
+  updateUserPassword(id: string, hashed: string): Promise<void>;
 
   getStrategiesByUser(userId: string): Promise<Strategy[]>;
   getActiveStrategy(userId: string): Promise<Strategy | undefined>;
@@ -51,6 +54,16 @@ export interface IStorage {
   getUnreadCount(userId: string): Promise<number>;
 
   getLeaderboard(): Promise<Array<{ userId: string; username: string; totalPL: number; trades: number; winRate: number }>>;
+
+  getWatchlist(userId: string): Promise<WatchlistItem[]>;
+  addToWatchlist(item: InsertWatchlistItem): Promise<WatchlistItem>;
+  removeFromWatchlist(userId: string, symbol: string): Promise<void>;
+  setWatchlist(userId: string, symbols: string[]): Promise<void>;
+
+  getTradeJournal(userId: string): Promise<TradeJournal[]>;
+  createTradeJournalEntry(entry: InsertTradeJournal): Promise<TradeJournal>;
+  updateTradeJournalEntry(id: string, userId: string, updates: Partial<InsertTradeJournal>): Promise<TradeJournal | undefined>;
+  deleteTradeJournalEntry(id: string, userId: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -68,6 +81,9 @@ export class DatabaseStorage implements IStorage {
   async createUser(insertUser: InsertUser) {
     const [user] = await db.insert(users).values(insertUser).returning();
     return user;
+  }
+  async updateUserPassword(id: string, hashed: string) {
+    await db.update(users).set({ password: hashed }).where(eq(users.id, id));
   }
 
   async getStrategiesByUser(userId: string) {
@@ -188,6 +204,40 @@ export class DatabaseStorage implements IStorage {
       return { userId: u.id, username: u.username, totalPL: parseFloat(totalPL.toFixed(2)), trades: closed.length, winRate };
     }));
     return results.sort((a, b) => b.totalPL - a.totalPL);
+  }
+
+  async getWatchlist(userId: string) {
+    return db.select().from(watchlist).where(eq(watchlist.userId, userId)).orderBy(asc(watchlist.addedAt));
+  }
+  async addToWatchlist(item: InsertWatchlistItem) {
+    const existing = await db.select().from(watchlist).where(and(eq(watchlist.userId, item.userId), eq(watchlist.symbol, item.symbol)));
+    if (existing.length > 0) return existing[0];
+    const [w] = await db.insert(watchlist).values(item).returning();
+    return w;
+  }
+  async removeFromWatchlist(userId: string, symbol: string) {
+    await db.delete(watchlist).where(and(eq(watchlist.userId, userId), eq(watchlist.symbol, symbol)));
+  }
+  async setWatchlist(userId: string, symbols: string[]) {
+    await db.delete(watchlist).where(eq(watchlist.userId, userId));
+    if (symbols.length > 0) {
+      await db.insert(watchlist).values(symbols.map(s => ({ userId, symbol: s })));
+    }
+  }
+
+  async getTradeJournal(userId: string) {
+    return db.select().from(tradeJournal).where(eq(tradeJournal.userId, userId)).orderBy(desc(tradeJournal.openedAt));
+  }
+  async createTradeJournalEntry(entry: InsertTradeJournal) {
+    const [t] = await db.insert(tradeJournal).values(entry).returning();
+    return t;
+  }
+  async updateTradeJournalEntry(id: string, userId: string, updates: Partial<InsertTradeJournal>) {
+    const [t] = await db.update(tradeJournal).set(updates).where(and(eq(tradeJournal.id, id), eq(tradeJournal.userId, userId))).returning();
+    return t;
+  }
+  async deleteTradeJournalEntry(id: string, userId: string) {
+    await db.delete(tradeJournal).where(and(eq(tradeJournal.id, id), eq(tradeJournal.userId, userId)));
   }
 }
 

@@ -159,6 +159,39 @@ export const insertPriceAlertSchema = createInsertSchema(priceAlerts).omit({
 export type InsertPriceAlert = z.infer<typeof insertPriceAlertSchema>;
 export type PriceAlert = typeof priceAlerts.$inferSelect;
 
+export const watchlist = pgTable("watchlist", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  symbol: text("symbol").notNull(),
+  addedAt: timestamp("added_at").defaultNow(),
+});
+export const insertWatchlistSchema = createInsertSchema(watchlist).omit({ id: true, addedAt: true });
+export type InsertWatchlistItem = z.infer<typeof insertWatchlistSchema>;
+export type WatchlistItem = typeof watchlist.$inferSelect;
+
+export const tradeJournal = pgTable("trade_journal", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  symbol: text("symbol").notNull(),
+  direction: text("direction").notNull(),
+  entryPrice: real("entry_price").notNull(),
+  exitPrice: real("exit_price"),
+  lots: real("lots").notNull().default(0.1),
+  stopLoss: real("stop_loss"),
+  takeProfit: real("take_profit"),
+  profitLoss: real("profit_loss"),
+  pips: real("pips"),
+  notes: text("notes"),
+  emotion: text("emotion"),
+  outcome: text("outcome"),
+  mode: text("mode").notNull().default("paper"),
+  openedAt: timestamp("opened_at").defaultNow(),
+  closedAt: timestamp("closed_at"),
+});
+export const insertTradeJournalSchema = createInsertSchema(tradeJournal).omit({ id: true, openedAt: true });
+export type InsertTradeJournal = z.infer<typeof insertTradeJournalSchema>;
+export type TradeJournal = typeof tradeJournal.$inferSelect;
+
 export const notifications = pgTable("notifications", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull(),
