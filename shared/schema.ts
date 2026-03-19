@@ -127,6 +127,7 @@ export const userSettings = pgTable("user_settings", {
   notifications: boolean("notifications").notNull().default(true),
   autoTrade: boolean("auto_trade").notNull().default(false),
   riskMode: text("risk_mode").default("moderate"),
+  onboardingCompleted: boolean("onboarding_completed").notNull().default(false),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 

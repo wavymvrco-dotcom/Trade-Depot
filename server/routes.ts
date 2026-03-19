@@ -361,6 +361,21 @@ Respond ONLY with this JSON:
     });
   });
 
+  // --- Onboarding Status (server-side gate) ---
+  app.get("/api/settings/onboarding-status", async (req: Request, res: Response) => {
+    const userId = (req.session as any)?.userId;
+    if (!userId) return res.json({ completed: false });
+    const s = await storage.getUserSettings(userId);
+    res.json({ completed: s?.onboardingCompleted ?? false });
+  });
+
+  app.post("/api/settings/complete-onboarding", async (req: Request, res: Response) => {
+    const userId = (req.session as any)?.userId;
+    if (!userId) return res.status(401).json({ message: "Not authenticated" });
+    await storage.upsertUserSettings({ userId, onboardingCompleted: true } as any);
+    res.json({ ok: true });
+  });
+
   // --- Test TradingView Username ---
   app.post("/api/settings/test-tradingview", async (req: Request, res: Response) => {
     const userId = (req.session as any)?.userId || DEMO_USER_ID;
