@@ -92,9 +92,22 @@ export type AiSignal = typeof aiSignals.$inferSelect;
 export const userSettings = pgTable("user_settings", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull().unique(),
-  brokerType: text("broker_type").default("mql5"),
+  brokerType: text("broker_type").default("demo"),
+  // Broker credentials
+  mql5Account: text("mql5_account"),
+  mql5Password: text("mql5_password"),
+  brokerServer: text("broker_server"),
+  brokerApiKey: text("broker_api_key"),
+  // Connection status
+  brokerConnected: boolean("broker_connected").default(false),
+  brokerConnectedAt: timestamp("broker_connected_at"),
+  // TradingView
   tradingViewUser: text("tradingview_user"),
+  // Perplexity AI
   perplexityApiKey: text("perplexity_api_key"),
+  perplexityConnected: boolean("perplexity_connected").default(false),
+  perplexityConnectedAt: timestamp("perplexity_connected_at"),
+  // Preferences
   notifications: boolean("notifications").notNull().default(true),
   autoTrade: boolean("auto_trade").notNull().default(false),
   riskMode: text("risk_mode").default("moderate"),
