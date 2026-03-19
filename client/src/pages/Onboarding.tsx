@@ -338,7 +338,7 @@ export default function Onboarding() {
                       <Label className="border border-border rounded-lg p-4 flex flex-col items-center gap-2 cursor-pointer hover:bg-muted/50 [&:has(:checked)]:border-primary [&:has(:checked)]:bg-primary/5">
                         <RadioGroupItem value="high" className="sr-only" />
                         <span className="font-semibold">High Conviction</span>
-                        <span className="text-[10px] text-muted-foreground text-center">>80% certainty</span>
+                        <span className="text-[10px] text-muted-foreground text-center">&gt;80% certainty</span>
                       </Label>
                       <Label className="border border-border rounded-lg p-4 flex flex-col items-center gap-2 cursor-pointer hover:bg-muted/50 [&:has(:checked)]:border-primary [&:has(:checked)]:bg-primary/5">
                         <RadioGroupItem value="daily" className="sr-only" />
