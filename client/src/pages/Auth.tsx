@@ -5,8 +5,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/useAuth";
-import { useLocation } from "wouter";
 import { useToast } from "@/hooks/use-toast";
+import { InstallPrompt } from "@/components/InstallPrompt";
+
+function isStandalone() {
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    (window.navigator as any).standalone === true
+  );
+}
 
 export default function Auth() {
   const [mode, setMode] = useState<"login" | "register">("login");
@@ -14,9 +21,13 @@ export default function Auth() {
   const [password, setPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [showInstall, setShowInstall] = useState(false);
   const { login, register } = useAuth();
-  const [, setLocation] = useLocation();
   const { toast } = useToast();
+
+  const shouldOfferInstall =
+    !isStandalone() &&
+    localStorage.getItem("tradeai_install_dismissed") !== "true";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,16 +43,22 @@ export default function Auth() {
     try {
       if (mode === "login") {
         await login(username.trim(), password);
-        setLocation("/");
+        // No install prompt on login — they've seen it
       } else {
         await register(username.trim(), password);
-        setLocation("/onboarding");
+        // Show install prompt after creating an account (if not already installed)
+        if (shouldOfferInstall) {
+          setShowInstall(true);
+        }
+        // App.tsx router will handle redirect to /onboarding automatically
       }
     } catch (err: any) {
       const msg = err.message || "Something went wrong";
       toast({
         title: mode === "login" ? "Login failed" : "Registration failed",
-        description: msg.includes("401") ? "Invalid username or password." : msg.includes("409") ? "Username already taken." : msg,
+        description: msg.includes("401") ? "Invalid username or password."
+          : msg.includes("409") ? "Username already taken."
+          : msg,
         variant: "destructive",
       });
     } finally {
@@ -54,11 +71,7 @@ export default function Auth() {
       <div className="fixed top-1/4 left-1/4 w-96 h-96 bg-primary/15 rounded-full blur-[128px] pointer-events-none" />
       <div className="fixed bottom-1/4 right-1/4 w-96 h-96 bg-accent/15 rounded-full blur-[128px] pointer-events-none" />
 
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-md z-10"
-      >
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-md z-10">
         {/* Logo */}
         <div className="flex flex-col items-center mb-8">
           <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary to-accent flex items-center justify-center mb-4 shadow-2xl shadow-primary/30">
@@ -80,6 +93,7 @@ export default function Auth() {
                     ? "text-foreground border-b-2 border-primary -mb-px bg-card/50"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
+                data-testid={`tab-${tab}`}
               >
                 {tab === "login" ? "Sign In" : "Create Account"}
               </button>
@@ -154,7 +168,7 @@ export default function Auth() {
                 <p className="text-[11px] text-muted-foreground leading-relaxed">
                   {mode === "login"
                     ? "Sign in to access your trading terminal, positions, AI signals, and strategy profiles."
-                    : "New accounts get a private database with full position history, AI signals, and strategy storage."}
+                    : "New accounts include a full trading terminal, AI signals, analytics, economic calendar, and price alerts."}
                 </p>
               </div>
             </div>
@@ -165,6 +179,16 @@ export default function Auth() {
           All data is stored securely and never shared with third parties.
         </p>
       </motion.div>
+
+      {/* Install prompt — shown after registration */}
+      <AnimatePresence>
+        {showInstall && (
+          <InstallPrompt
+            mode="modal"
+            onDismiss={() => setShowInstall(false)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

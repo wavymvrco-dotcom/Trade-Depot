@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard, Newspaper, Settings, LineChart,
@@ -11,11 +11,19 @@ import { motion, AnimatePresence } from "framer-motion";
 import { TopBar } from "./TopBar";
 import { KeyboardShortcuts } from "../terminal/KeyboardShortcuts";
 import { useNotifications, useMarkAllRead, useAlerts } from "@/hooks/useApi";
+import { InstallPrompt } from "@/components/InstallPrompt";
 import {
   Popover, PopoverContent, PopoverTrigger,
 } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatDistanceToNow } from "date-fns";
+
+function isStandalone() {
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    (window.navigator as any).standalone === true
+  );
+}
 
 function NotificationsPanel() {
   const { data: notifData } = useNotifications();
@@ -120,6 +128,15 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [showInstallBanner, setShowInstallBanner] = useState(false);
+
+  useEffect(() => {
+    if (isStandalone()) return;
+    if (localStorage.getItem("tradeai_install_dismissed") === "true") return;
+    // Delay banner slightly so it doesn't compete with page load
+    const t = setTimeout(() => setShowInstallBanner(true), 3000);
+    return () => clearTimeout(t);
+  }, []);
 
   const navItems = [
     { icon: LayoutDashboard, label: "Terminal",  path: "/" },
@@ -135,6 +152,14 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex h-screen bg-background text-foreground flex-col overflow-hidden">
+      <AnimatePresence>
+        {showInstallBanner && (
+          <InstallPrompt
+            mode="banner"
+            onDismiss={() => setShowInstallBanner(false)}
+          />
+        )}
+      </AnimatePresence>
       <TopBar onMenuClick={() => setSidebarOpen(!sidebarOpen)} />
 
       <div className="flex flex-1 min-h-0 overflow-x-auto relative">
