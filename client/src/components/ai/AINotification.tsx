@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Bot, Zap, X, Check, Clock } from "lucide-react";
+import { Bot, Zap, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { usePendingSignal, useExecuteSignal, useDismissSignal } from "@/hooks/useApi";
+import type { AiSignal } from "@shared/schema";
 
 export function AINotification({ onExecute, onCancel }: {
   onExecute: () => void;
@@ -11,7 +12,8 @@ export function AINotification({ onExecute, onCancel }: {
   const [countdown, setCountdown] = useState(10);
   const [visible, setVisible] = useState(false);
 
-  const { data: signal, refetch } = usePendingSignal();
+  const { data: rawSignal } = usePendingSignal();
+  const signal = rawSignal as AiSignal | null | undefined;
   const executeSignal = useExecuteSignal();
   const dismissSignal = useDismissSignal();
 

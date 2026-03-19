@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useActiveStrategy, useSaveStrategy, usePositions, usePositionHistory } from "@/hooks/useApi";
-import type { Position } from "@shared/schema";
+import type { Position, Strategy as StrategyType } from "@shared/schema";
 
 const GOAL_LABELS: Record<string, string> = {
   aggressive: "Aggressive Growth",
@@ -25,7 +25,8 @@ export default function Strategy() {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState('active');
 
-  const { data: activeStrategy, isLoading } = useActiveStrategy();
+  const { data: rawStrategy, isLoading } = useActiveStrategy();
+  const activeStrategy = rawStrategy as StrategyType | null | undefined;
   const saveStrategy = useSaveStrategy();
   const { data: openPositions = [] } = usePositions();
   const { data: closedPositions = [] } = usePositionHistory();
