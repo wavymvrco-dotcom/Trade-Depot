@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Newspaper, Settings, LineChart,
   Bot, Bell, HelpCircle, Menu, X, Target, Zap,
   TrendingUp, TrendingDown, CheckCircle2, Clock,
-  CalendarDays, BarChart2, BellRing, Check,
+  CalendarDays, BarChart2, BellRing, Check, GraduationCap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
@@ -147,6 +147,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     { icon: Bell,            label: "Alerts",    path: "/alerts" },
     { icon: Newspaper,       label: "News",      path: "/news" },
     { icon: Bot,             label: "AI Advisor",path: "/ai" },
+    { icon: GraduationCap,   label: "Learn",     path: "/learn" },
     { icon: Settings,        label: "Settings",  path: "/settings" },
   ];
 
