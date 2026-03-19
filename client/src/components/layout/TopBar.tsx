@@ -1,20 +1,43 @@
 import { useState, useEffect } from "react";
-import { LineChart, TrendingUp, DollarSign, Percent, AlertCircle, Menu, LogOut } from "lucide-react";
+import { LineChart, TrendingUp, DollarSign, Percent, AlertCircle, Menu, LogOut, Sun, Moon, Zap } from "lucide-react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
-import { usePositions, usePositionHistory } from "@/hooks/useApi";
+import { usePositions, usePositionHistory, useSettings } from "@/hooks/useApi";
 import type { Position } from "@shared/schema";
 
 const STARTING_BALANCE = 10_000;
+
+function useDarkMode() {
+  const [isDark, setIsDark] = useState(() => {
+    const saved = localStorage.getItem("tradeai_theme");
+    return saved !== "light";
+  });
+
+  useEffect(() => {
+    if (isDark) {
+      document.documentElement.classList.remove("light");
+      localStorage.setItem("tradeai_theme", "dark");
+    } else {
+      document.documentElement.classList.add("light");
+      localStorage.setItem("tradeai_theme", "light");
+    }
+  }, [isDark]);
+
+  return { isDark, toggle: () => setIsDark(v => !v) };
+}
 
 export function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
   const { user, logout } = useAuth();
   const { data: rawOpen = [] } = usePositions();
   const { data: rawHistory = [] } = usePositionHistory();
+  const { data: rawSettings } = useSettings();
+  const { isDark, toggle } = useDarkMode();
 
   const openPositions = rawOpen as Position[];
   const history = rawHistory as Position[];
+  const settings = rawSettings as any;
+  const autoTradeOn = settings?.autoTrade === true;
 
   const closedPL = history.reduce((s, p) => s + (p.profit || 0), 0);
   const balance = STARTING_BALANCE + closedPL;
@@ -42,7 +65,7 @@ export function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
   const equityPercent = balance > 0 ? (equityChange / balance) * 100 : 0;
 
   return (
-    <div className="h-16 border-b border-border bg-card/40 backdrop-blur-md flex items-center justify-between px-4 md:px-6 gap-4">
+    <div className="h-16 border-b border-border bg-card/40 backdrop-blur-md flex items-center justify-between px-4 md:px-6 gap-4 shrink-0">
       <Button variant="ghost" size="icon" className="md:hidden h-10 w-10" onClick={onMenuClick}>
         <Menu className="h-5 w-5" />
       </Button>
@@ -63,7 +86,7 @@ export function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
           </div>
           <div>
             <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Balance</p>
-            <p className="font-mono font-bold text-sm">
+            <p className="font-mono font-bold text-sm" data-testid="text-balance">
               ${balance.toLocaleString("en-US", { minimumFractionDigits: 2 })}
             </p>
           </div>
@@ -75,11 +98,9 @@ export function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
           </div>
           <div>
             <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Equity</p>
-            <p className={`font-mono font-bold text-sm ${equityChange >= 0 ? "text-green-500" : "text-destructive"}`}>
+            <p className={`font-mono font-bold text-sm ${equityChange >= 0 ? "text-green-500" : "text-destructive"}`} data-testid="text-equity">
               ${equity.toFixed(2)}
-              <span className="text-[10px] ml-1">
-                ({equityPercent >= 0 ? "+" : ""}{equityPercent.toFixed(2)}%)
-              </span>
+              <span className="text-[10px] ml-1">({equityPercent >= 0 ? "+" : ""}{equityPercent.toFixed(2)}%)</span>
             </p>
           </div>
         </motion.div>
@@ -90,9 +111,7 @@ export function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
           </div>
           <div>
             <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Win Rate</p>
-            <p className="font-mono font-bold text-sm text-accent">
-              {history.length > 0 ? `${winRate}%` : "—"}
-            </p>
+            <p className="font-mono font-bold text-sm text-accent">{history.length > 0 ? `${winRate}%` : "—"}</p>
           </div>
         </motion.div>
 
@@ -107,12 +126,31 @@ export function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
         </motion.div>
       </div>
 
-      {/* Right: User + Live indicator */}
-      <div className="flex items-center gap-3 ml-auto shrink-0">
+      {/* Right controls */}
+      <div className="flex items-center gap-2 ml-auto shrink-0">
+        {/* Auto-trade indicator */}
+        {autoTradeOn && (
+          <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-500/10 border border-green-500/30 text-green-400 text-[10px] font-bold">
+            <Zap className="w-3 h-3" />
+            AUTO
+          </div>
+        )}
+
+        {/* Live indicator */}
         <div className="items-center gap-1.5 hidden sm:flex">
           <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
           <span className="text-xs text-muted-foreground">Live</span>
         </div>
+
+        {/* Dark / Light toggle */}
+        <button
+          data-testid="button-theme-toggle"
+          onClick={toggle}
+          title={isDark ? "Switch to light mode" : "Switch to dark mode"}
+          className="w-8 h-8 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+        >
+          {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+        </button>
 
         {user && (
           <div className="flex items-center gap-2">
@@ -121,11 +159,10 @@ export function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
             </div>
             <span className="text-xs font-medium hidden md:block text-muted-foreground">{user.username}</span>
             <Button
-              variant="ghost"
-              size="icon"
+              variant="ghost" size="icon"
               className="w-8 h-8 text-muted-foreground hover:text-destructive"
-              onClick={logout}
-              title="Sign Out"
+              onClick={logout} title="Sign Out"
+              data-testid="button-logout"
             >
               <LogOut className="w-4 h-4" />
             </Button>

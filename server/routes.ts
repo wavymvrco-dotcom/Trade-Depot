@@ -3,7 +3,8 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { generateAiSignal, getMarketPrices } from "./ai-engine";
 import { fetchLivePrices, verifyPolygonConnection, getMarketDataStatus } from "./marketdata";
-import { insertStrategySchema, insertPositionSchema, insertUserSchema } from "@shared/schema";
+import { fetchEconomicCalendar } from "./calendar";
+import { insertStrategySchema, insertPositionSchema, insertUserSchema, insertPriceAlertSchema, insertNotificationSchema } from "@shared/schema";
 import { z } from "zod";
 
 const DEMO_USER_ID = "demo-user-001";
@@ -574,6 +575,178 @@ Respond ONLY with this JSON:
     }
 
     return res.json({ connected: false, message: "Unsupported broker type." });
+  });
+
+  // ── Price Alerts ────────────────────────────────────────────────────────────
+  app.get("/api/alerts", async (req: Request, res: Response) => {
+    const userId = (req.session as any)?.userId || DEMO_USER_ID;
+    const alerts = await storage.getAlerts(userId);
+    res.json(alerts);
+  });
+
+  app.post("/api/alerts", async (req: Request, res: Response) => {
+    try {
+      const userId = (req.session as any)?.userId || DEMO_USER_ID;
+      const data = insertPriceAlertSchema.parse({ ...req.body, userId });
+      const alert = await storage.createAlert(data);
+      res.json(alert);
+    } catch (e: any) {
+      res.status(400).json({ message: e.message });
+    }
+  });
+
+  app.delete("/api/alerts/:id", async (req: Request, res: Response) => {
+    const userId = (req.session as any)?.userId || DEMO_USER_ID;
+    await storage.deleteAlert(req.params.id, userId);
+    res.json({ ok: true });
+  });
+
+  // ── Notifications ───────────────────────────────────────────────────────────
+  app.get("/api/notifications", async (req: Request, res: Response) => {
+    const userId = (req.session as any)?.userId || DEMO_USER_ID;
+    const notifs = await storage.getNotifications(userId, 30);
+    const unread = await storage.getUnreadCount(userId);
+    res.json({ notifications: notifs, unread });
+  });
+
+  app.post("/api/notifications/:id/read", async (req: Request, res: Response) => {
+    const userId = (req.session as any)?.userId || DEMO_USER_ID;
+    await storage.markNotificationRead(req.params.id, userId);
+    res.json({ ok: true });
+  });
+
+  app.post("/api/notifications/read-all", async (req: Request, res: Response) => {
+    const userId = (req.session as any)?.userId || DEMO_USER_ID;
+    await storage.markAllNotificationsRead(userId);
+    res.json({ ok: true });
+  });
+
+  // ── Economic Calendar ───────────────────────────────────────────────────────
+  app.get("/api/calendar", async (_req: Request, res: Response) => {
+    try {
+      const events = await fetchEconomicCalendar();
+      res.json(events);
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  // ── Portfolio Risk ──────────────────────────────────────────────────────────
+  app.get("/api/portfolio/risk", async (req: Request, res: Response) => {
+    const userId = (req.session as any)?.userId || DEMO_USER_ID;
+    const openPositions = await storage.getOpenPositions(userId);
+    const closedPositions = await storage.getClosedPositions(userId);
+    const strategy = await storage.getActiveStrategy(userId);
+    const prices = await fetchLivePrices().catch(() => ({})) as Record<string, { bid: number; change: number }>;
+
+    const STARTING_BALANCE = 10000;
+    const closedPL = closedPositions.reduce((s, p) => s + (p.profit || 0), 0);
+    const accountBalance = STARTING_BALANCE + closedPL;
+
+    const exposure = openPositions.map(p => {
+      const currentPrice = prices[p.symbol]?.bid || p.currentPrice || p.entryPrice;
+      const pipMove = p.type === "BUY" ? currentPrice - p.entryPrice : p.entryPrice - currentPrice;
+      const pips = p.symbol === "XAUUSD" ? pipMove : p.symbol.includes("JPY") ? pipMove / 0.01 : pipMove / 0.0001;
+      const unrealized = pips * (p.symbol === "XAUUSD" ? 1 : 10) * (p.size || 0.1);
+      const distToSL = p.stopLoss ? Math.abs(p.entryPrice - p.stopLoss) : 0;
+      const maxLoss = distToSL > 0 ? distToSL * (p.symbol === "XAUUSD" ? 1 : 10) * (p.size || 0.1) / (p.symbol.includes("JPY") ? 0.01 : 0.0001) : 0;
+      return { id: p.id, symbol: p.symbol, type: p.type, size: p.size, entryPrice: p.entryPrice, currentPrice, unrealized: parseFloat(unrealized.toFixed(2)), maxLoss: parseFloat(maxLoss.toFixed(2)) };
+    });
+
+    const totalUnrealized = exposure.reduce((s, e) => s + e.unrealized, 0);
+    const totalMaxLoss = exposure.reduce((s, e) => s + e.maxLoss, 0);
+    const exposurePct = accountBalance > 0 ? (totalMaxLoss / accountBalance) * 100 : 0;
+
+    res.json({
+      accountBalance: parseFloat(accountBalance.toFixed(2)),
+      equity: parseFloat((accountBalance + totalUnrealized).toFixed(2)),
+      totalUnrealized: parseFloat(totalUnrealized.toFixed(2)),
+      totalMaxLoss: parseFloat(totalMaxLoss.toFixed(2)),
+      exposurePct: parseFloat(exposurePct.toFixed(2)),
+      openCount: openPositions.length,
+      maxPositions: strategy?.maxPositions || 3,
+      positions: exposure,
+    });
+  });
+
+  // ── Flatten all positions ───────────────────────────────────────────────────
+  app.post("/api/portfolio/flatten", async (req: Request, res: Response) => {
+    const userId = (req.session as any)?.userId || DEMO_USER_ID;
+    const prices = await fetchLivePrices().catch(() => ({})) as Record<string, { bid: number }>;
+    const openPositions = await storage.getOpenPositions(userId);
+    for (const p of openPositions) {
+      const closePrice = prices[p.symbol]?.bid || p.currentPrice || p.entryPrice;
+      const diff = p.type === "BUY" ? closePrice - p.entryPrice : p.entryPrice - closePrice;
+      const profit = diff * (p.symbol === "XAUUSD" ? 1 : 10) * (p.size || 0.1) / (p.symbol.includes("JPY") ? 0.01 : p.symbol === "XAUUSD" ? 1 : 0.0001);
+      await storage.closePosition(p.id, closePrice, parseFloat(profit.toFixed(2)));
+    }
+    await storage.createNotification({ userId, type: "trade", title: "All Positions Closed", message: `Emergency flatten: ${openPositions.length} position(s) closed.`, read: false });
+    res.json({ closed: openPositions.length });
+  });
+
+  // ── Leaderboard ─────────────────────────────────────────────────────────────
+  app.get("/api/leaderboard", async (_req: Request, res: Response) => {
+    try {
+      const board = await storage.getLeaderboard();
+      res.json(board);
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  // ── Backtest (Monte Carlo simulation) ───────────────────────────────────────
+  app.post("/api/backtest", async (req: Request, res: Response) => {
+    const {
+      winRate = 55,
+      riskPercent = 2,
+      rrRatio = 2.5,
+      numTrades = 100,
+      numPaths = 50,
+      startBalance = 10000,
+    } = req.body;
+
+    const wr = Math.min(99, Math.max(1, winRate)) / 100;
+    const risk = Math.min(10, Math.max(0.1, riskPercent)) / 100;
+    const rr = Math.min(10, Math.max(0.1, rrRatio));
+
+    const paths: number[][] = [];
+    const finalBalances: number[] = [];
+
+    for (let path = 0; path < numPaths; path++) {
+      let balance = startBalance;
+      const equity = [balance];
+      for (let trade = 0; trade < numTrades; trade++) {
+        const win = Math.random() < wr;
+        const riskAmount = balance * risk;
+        balance += win ? riskAmount * rr : -riskAmount;
+        if (balance < 0) { balance = 0; break; }
+        equity.push(parseFloat(balance.toFixed(2)));
+      }
+      paths.push(equity);
+      finalBalances.push(balance);
+    }
+
+    finalBalances.sort((a, b) => a - b);
+    const profitablePaths = finalBalances.filter(b => b > startBalance).length;
+    const medianFinal = finalBalances[Math.floor(numPaths / 2)];
+    const p10 = finalBalances[Math.floor(numPaths * 0.1)];
+    const p90 = finalBalances[Math.floor(numPaths * 0.9)];
+
+    const expectancy = (wr * rr) - (1 - wr);
+    const profitFactor = (wr * rr) / (1 - wr);
+
+    res.json({
+      paths: paths.slice(0, 20),
+      stats: {
+        expectancy: parseFloat(expectancy.toFixed(3)),
+        profitFactor: parseFloat(profitFactor.toFixed(2)),
+        winProbability: Math.round((profitablePaths / numPaths) * 100),
+        medianFinal: parseFloat(medianFinal.toFixed(2)),
+        worstCase: parseFloat(p10.toFixed(2)),
+        bestCase: parseFloat(p90.toFixed(2)),
+        medianReturn: parseFloat(((medianFinal - startBalance) / startBalance * 100).toFixed(1)),
+      },
+    });
   });
 
   return httpServer;

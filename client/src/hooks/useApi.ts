@@ -1,7 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 
-// Market prices — server caches 30s from Twelve Data; poll every 15s
 export function useMarketPrices() {
   return useQuery({
     queryKey: ["/api/market/prices"],
@@ -10,7 +9,6 @@ export function useMarketPrices() {
   });
 }
 
-// Market data status (Twelve Data connection health)
 export function useMarketStatus() {
   return useQuery({
     queryKey: ["/api/market/status"],
@@ -19,7 +17,6 @@ export function useMarketStatus() {
   });
 }
 
-// Open positions - refetch every 10 seconds
 export function usePositions() {
   return useQuery({
     queryKey: ["/api/positions"],
@@ -50,15 +47,11 @@ export function useClosePosition() {
 export function useCreatePosition() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (data: any) =>
-      apiRequest("POST", "/api/positions", data).then(r => r.json()),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["/api/positions"] });
-    },
+    mutationFn: (data: any) => apiRequest("POST", "/api/positions", data).then(r => r.json()),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["/api/positions"] }),
   });
 }
 
-// AI Signals - poll every 8 seconds for pending signals
 export function usePendingSignal() {
   return useQuery({
     queryKey: ["/api/signals/pending"],
@@ -89,8 +82,7 @@ export function useGenerateSignal() {
 export function useExecuteSignal() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) =>
-      apiRequest("POST", `/api/signals/${id}/execute`).then(r => r.json()),
+    mutationFn: (id: string) => apiRequest("POST", `/api/signals/${id}/execute`).then(r => r.json()),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["/api/signals/pending"] });
       qc.invalidateQueries({ queryKey: ["/api/positions"] });
@@ -101,15 +93,11 @@ export function useExecuteSignal() {
 export function useDismissSignal() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) =>
-      apiRequest("POST", `/api/signals/${id}/dismiss`).then(r => r.json()),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["/api/signals/pending"] });
-    },
+    mutationFn: (id: string) => apiRequest("POST", `/api/signals/${id}/dismiss`).then(r => r.json()),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["/api/signals/pending"] }),
   });
 }
 
-// Strategies
 export function useActiveStrategy() {
   return useQuery({
     queryKey: ["/api/strategies/active"],
@@ -124,8 +112,7 @@ export function useStrategies() {
 export function useSaveStrategy() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (data: any) =>
-      apiRequest("POST", "/api/strategies", data).then(r => r.json()),
+    mutationFn: (data: any) => apiRequest("POST", "/api/strategies", data).then(r => r.json()),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["/api/strategies"] });
       qc.invalidateQueries({ queryKey: ["/api/strategies/active"] });
@@ -133,7 +120,6 @@ export function useSaveStrategy() {
   });
 }
 
-// Settings
 export function useSettings() {
   return useQuery({ queryKey: ["/api/settings"] });
 }
@@ -141,10 +127,75 @@ export function useSettings() {
 export function useSaveSettings() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (data: any) =>
-      apiRequest("POST", "/api/settings", data).then(r => r.json()),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["/api/settings"] });
-    },
+    mutationFn: (data: any) => apiRequest("POST", "/api/settings", data).then(r => r.json()),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["/api/settings"] }),
+  });
+}
+
+// ── Notifications ─────────────────────────────────────────────────────────────
+
+export function useNotifications() {
+  return useQuery({
+    queryKey: ["/api/notifications"],
+    queryFn: () => apiRequest("GET", "/api/notifications").then(r => r.json()),
+    refetchInterval: 15000,
+  });
+}
+
+export function useMarkNotificationRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiRequest("POST", `/api/notifications/${id}/read`).then(r => r.json()),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["/api/notifications"] }),
+  });
+}
+
+export function useMarkAllRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiRequest("POST", "/api/notifications/read-all").then(r => r.json()),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["/api/notifications"] }),
+  });
+}
+
+// ── Price Alerts ──────────────────────────────────────────────────────────────
+
+export function useAlerts() {
+  return useQuery<any[]>({
+    queryKey: ["/api/alerts"],
+    queryFn: () => apiRequest("GET", "/api/alerts").then(r => r.json()),
+    refetchInterval: 15000,
+  });
+}
+
+// ── Portfolio Risk ────────────────────────────────────────────────────────────
+
+export function usePortfolioRisk() {
+  return useQuery({
+    queryKey: ["/api/portfolio/risk"],
+    queryFn: () => apiRequest("GET", "/api/portfolio/risk").then(r => r.json()),
+    refetchInterval: 10000,
+    staleTime: 0,
+  });
+}
+
+// ── Calendar ──────────────────────────────────────────────────────────────────
+
+export function useCalendar() {
+  return useQuery<any[]>({
+    queryKey: ["/api/calendar"],
+    queryFn: () => apiRequest("GET", "/api/calendar").then(r => r.json()),
+    refetchInterval: 15 * 60 * 1000,
+    staleTime: 10 * 60 * 1000,
+  });
+}
+
+// ── Leaderboard ───────────────────────────────────────────────────────────────
+
+export function useLeaderboard() {
+  return useQuery<any[]>({
+    queryKey: ["/api/leaderboard"],
+    queryFn: () => apiRequest("GET", "/api/leaderboard").then(r => r.json()),
+    refetchInterval: 60000,
   });
 }

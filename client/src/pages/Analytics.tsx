@@ -1,0 +1,398 @@
+import { AppLayout } from "@/components/layout/AppLayout";
+import { motion } from "framer-motion";
+import {
+  BarChart2, TrendingUp, TrendingDown, Trophy, Target, RefreshCw,
+  Award, Percent, DollarSign, Activity, AlertTriangle, Users,
+} from "lucide-react";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { apiRequest } from "@/lib/queryClient";
+import {
+  LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip,
+  ResponsiveContainer, CartesianGrid, ReferenceLine, Cell,
+} from "recharts";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { usePositionHistory, useActiveStrategy } from "@/hooks/useApi";
+import type { Position, Strategy } from "@shared/schema";
+import { format } from "date-fns";
+
+const STARTING_BALANCE = 10_000;
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function computeEquityCurve(history: Position[]) {
+  const sorted = [...history].sort((a, b) =>
+    new Date(a.closedAt!).getTime() - new Date(b.closedAt!).getTime()
+  );
+  let balance = STARTING_BALANCE;
+  return sorted.map((p, i) => {
+    balance += p.profit || 0;
+    return { trade: i + 1, balance: parseFloat(balance.toFixed(2)), pl: p.profit || 0 };
+  });
+}
+
+function computeMetrics(history: Position[]) {
+  if (history.length === 0) return null;
+  const wins = history.filter(p => p.profit > 0);
+  const losses = history.filter(p => p.profit <= 0);
+  const totalWin = wins.reduce((s, p) => s + p.profit, 0);
+  const totalLoss = Math.abs(losses.reduce((s, p) => s + p.profit, 0));
+  const profitFactor = totalLoss > 0 ? parseFloat((totalWin / totalLoss).toFixed(2)) : null;
+  const winRate = parseFloat(((wins.length / history.length) * 100).toFixed(1));
+  const avgWin = wins.length > 0 ? parseFloat((totalWin / wins.length).toFixed(2)) : 0;
+  const avgLoss = losses.length > 0 ? parseFloat((totalLoss / losses.length).toFixed(2)) : 0;
+  const curve = computeEquityCurve(history);
+  let peak = STARTING_BALANCE;
+  let maxDD = 0;
+  for (const pt of curve) {
+    if (pt.balance > peak) peak = pt.balance;
+    const dd = peak - pt.balance;
+    if (dd > maxDD) maxDD = dd;
+  }
+  const maxDrawdownPct = parseFloat(((maxDD / peak) * 100).toFixed(1));
+  return { winRate, profitFactor, avgWin, avgLoss, maxDrawdownPct, wins: wins.length, losses: losses.length };
+}
+
+function computeBySymbol(history: Position[]) {
+  const map: Record<string, { pl: number; wins: number; total: number }> = {};
+  for (const p of history) {
+    if (!map[p.symbol]) map[p.symbol] = { pl: 0, wins: 0, total: 0 };
+    map[p.symbol].pl += p.profit || 0;
+    map[p.symbol].total++;
+    if ((p.profit || 0) > 0) map[p.symbol].wins++;
+  }
+  return Object.entries(map).map(([symbol, d]) => ({
+    symbol,
+    pl: parseFloat(d.pl.toFixed(2)),
+    winRate: Math.round((d.wins / d.total) * 100),
+    trades: d.total,
+  })).sort((a, b) => b.pl - a.pl);
+}
+
+// ─── Sub-components ───────────────────────────────────────────────────────────
+
+function StatCard({ label, value, sub, color = "text-foreground", icon: Icon }: any) {
+  return (
+    <div className="bg-card/40 border border-border rounded-lg p-4">
+      <div className="flex items-center gap-2 mb-2">
+        {Icon && <Icon className="w-4 h-4 text-muted-foreground" />}
+        <p className="text-[10px] text-muted-foreground font-mono uppercase tracking-wider">{label}</p>
+      </div>
+      <p className={`text-2xl font-bold font-mono ${color}`}>{value}</p>
+      {sub && <p className="text-[11px] text-muted-foreground mt-0.5">{sub}</p>}
+    </div>
+  );
+}
+
+function BacktestPanel({ strategy }: { strategy: Strategy | null | undefined }) {
+  const [params, setParams] = useState({
+    winRate: 55, riskPercent: strategy?.riskPercent || 2,
+    rrRatio: strategy?.rrRatio || 2.5, numTrades: 100,
+  });
+  const [result, setResult] = useState<any>(null);
+  const [loading, setLoading] = useState(false);
+
+  const run = async () => {
+    setLoading(true);
+    try {
+      const r = await apiRequest("POST", "/api/backtest", { ...params, startBalance: (strategy as any)?.accountSize || 10000 });
+      setResult(await r.json());
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="bg-card/40 border border-border rounded-xl overflow-hidden">
+      <div className="bg-card/60 px-5 py-4 border-b border-border flex items-center gap-2">
+        <Activity className="w-4 h-4 text-accent" />
+        <h3 className="font-bold">Monte Carlo Backtest</h3>
+      </div>
+      <div className="p-5 space-y-5">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {[
+            { label: "Win Rate %", key: "winRate", min: 30, max: 80 },
+            { label: "Risk/Trade %", key: "riskPercent", min: 0.5, max: 5, step: 0.5 },
+            { label: "R:R Ratio", key: "rrRatio", min: 1, max: 5, step: 0.5 },
+            { label: "# of Trades", key: "numTrades", min: 20, max: 500, step: 10 },
+          ].map(({ label, key, min, max, step = 1 }) => (
+            <div key={key}>
+              <label className="text-[10px] text-muted-foreground font-mono uppercase">{label}</label>
+              <div className="flex items-center gap-2 mt-1">
+                <input
+                  type="range" min={min} max={max} step={step}
+                  value={(params as any)[key]}
+                  onChange={e => setParams({ ...params, [key]: parseFloat(e.target.value) })}
+                  className="flex-1 accent-primary"
+                />
+                <span className="font-mono text-sm font-bold text-primary w-10 text-right">{(params as any)[key]}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <Button onClick={run} disabled={loading} className="w-full gap-2" data-testid="button-run-backtest">
+          {loading ? <><RefreshCw className="w-4 h-4 animate-spin" /> Simulating…</> : <><Activity className="w-4 h-4" /> Run Simulation</>}
+        </Button>
+
+        {result && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+              {[
+                { label: "Profit Factor", value: result.stats.profitFactor?.toFixed(2) ?? "—", color: result.stats.profitFactor > 1.5 ? "text-green-500" : "text-orange-400" },
+                { label: "Win Probability", value: `${result.stats.winProbability}%`, color: result.stats.winProbability > 60 ? "text-green-500" : "text-orange-400" },
+                { label: "Median Return", value: `${result.stats.medianReturn > 0 ? "+" : ""}${result.stats.medianReturn}%`, color: result.stats.medianReturn > 0 ? "text-green-500" : "text-destructive" },
+                { label: "Median Balance", value: `$${result.stats.medianFinal?.toLocaleString()}`, color: "text-foreground" },
+                { label: "Worst 10% Case", value: `$${result.stats.worstCase?.toLocaleString()}`, color: "text-destructive" },
+                { label: "Best 10% Case", value: `$${result.stats.bestCase?.toLocaleString()}`, color: "text-green-500" },
+              ].map((s, i) => (
+                <div key={i} className="bg-background/50 rounded p-3 border border-border/50 text-center">
+                  <p className="text-[10px] text-muted-foreground font-mono uppercase mb-1">{s.label}</p>
+                  <p className={`text-xl font-bold ${s.color}`}>{s.value}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="h-48">
+              <p className="text-[10px] text-muted-foreground font-mono uppercase mb-2">Simulated Equity Paths (20 scenarios)</p>
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#ffffff08" />
+                  <XAxis dataKey="trade" type="number" domain={[0, params.numTrades]} tick={{ fontSize: 9, fill: "#666" }} />
+                  <YAxis tick={{ fontSize: 9, fill: "#666" }} tickFormatter={v => `$${(v/1000).toFixed(0)}k`} />
+                  <Tooltip formatter={(v: any) => [`$${Number(v).toFixed(0)}`, "Balance"]} contentStyle={{ background: "#1a1a2e", border: "1px solid #333" }} />
+                  {result.paths?.map((path: number[], i: number) => (
+                    <Line
+                      key={i} data={path.map((b, t) => ({ trade: t, balance: b }))}
+                      dataKey="balance" dot={false} strokeWidth={1}
+                      stroke={path[path.length - 1] > (strategy as any)?.accountSize || 10000 ? "#22c55e" : "#ef4444"}
+                      opacity={0.35}
+                    />
+                  ))}
+                  <ReferenceLine y={(strategy as any)?.accountSize || 10000} stroke="#888" strokeDasharray="4 4" />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function LeaderboardPanel() {
+  const { data: board = [], isLoading } = useQuery<any[]>({
+    queryKey: ["/api/leaderboard"],
+    queryFn: () => apiRequest("GET", "/api/leaderboard").then(r => r.json()),
+    refetchInterval: 60000,
+  });
+
+  return (
+    <div className="bg-card/40 border border-border rounded-xl overflow-hidden">
+      <div className="bg-card/60 px-5 py-4 border-b border-border flex items-center gap-2">
+        <Users className="w-4 h-4 text-primary" />
+        <h3 className="font-bold">Trader Leaderboard</h3>
+      </div>
+      {isLoading ? (
+        <div className="flex items-center justify-center py-10 text-muted-foreground text-sm gap-2">
+          <RefreshCw className="w-4 h-4 animate-spin" /> Loading…
+        </div>
+      ) : board.length === 0 ? (
+        <div className="text-center py-10 text-muted-foreground text-sm">No traders yet</div>
+      ) : (
+        <div className="divide-y divide-border/30">
+          {board.map((trader: any, i: number) => (
+            <div key={trader.userId} className={`flex items-center px-5 py-3 gap-4 hover:bg-muted/20 transition-colors ${i === 0 ? "bg-yellow-500/5" : ""}`} data-testid={`leaderboard-row-${i}`}>
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm shrink-0 ${
+                i === 0 ? "bg-yellow-500/20 text-yellow-400" :
+                i === 1 ? "bg-gray-500/20 text-gray-300" :
+                i === 2 ? "bg-orange-500/20 text-orange-400" :
+                "bg-muted text-muted-foreground"
+              }`}>
+                {i === 0 ? <Trophy className="w-4 h-4" /> : i + 1}
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold text-sm">{trader.username}</p>
+                <p className="text-[11px] text-muted-foreground">{trader.trades} trades · {trader.winRate}% win rate</p>
+              </div>
+              <div className={`font-mono font-bold text-sm ${trader.totalPL >= 0 ? "text-green-500" : "text-destructive"}`}>
+                {trader.totalPL >= 0 ? "+" : ""}${trader.totalPL.toFixed(2)}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Main page ────────────────────────────────────────────────────────────────
+
+export default function Analytics() {
+  const { data: rawHistory = [] } = usePositionHistory();
+  const { data: rawStrategy } = useActiveStrategy();
+  const history = rawHistory as Position[];
+  const strategy = rawStrategy as Strategy | null | undefined;
+
+  const [activeTab, setActiveTab] = useState("overview");
+
+  const equityCurve = computeEquityCurve(history);
+  const metrics = computeMetrics(history);
+  const bySymbol = computeBySymbol(history);
+
+  return (
+    <AppLayout>
+      <div className="flex-1 overflow-hidden flex flex-col h-full bg-background">
+        <div className="h-16 border-b border-border px-6 py-4 bg-card/40 shrink-0 flex items-center justify-between">
+          <motion.h1 initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="text-xl md:text-2xl font-bold flex items-center gap-3">
+            <BarChart2 className="w-6 h-6 text-primary" />
+            Analytics
+          </motion.h1>
+          <div className="flex bg-muted/50 rounded-lg p-1">
+            {["overview", "backtest", "leaderboard"].map(tab => (
+              <button key={tab} data-testid={`tab-${tab}`}
+                className={`px-3 md:px-5 py-1.5 rounded-md text-xs font-semibold transition-all capitalize ${activeTab === tab ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                onClick={() => setActiveTab(tab)}
+              >{tab}</button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-4 md:p-6">
+          <div className="max-w-6xl mx-auto space-y-6 pb-20">
+
+            {activeTab === "overview" && (
+              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
+                {history.length === 0 ? (
+                  <div className="text-center py-20 text-muted-foreground">
+                    <BarChart2 className="w-12 h-12 mx-auto mb-3 opacity-20" />
+                    <p className="font-semibold">No closed trades yet</p>
+                    <p className="text-sm mt-1">Execute trades in the terminal to see analytics here.</p>
+                  </div>
+                ) : (
+                  <>
+                    {/* Key metrics */}
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                      <StatCard icon={Percent} label="Win Rate" value={`${metrics?.winRate}%`} color={metrics && metrics.winRate >= 50 ? "text-green-500" : "text-destructive"} sub={`${metrics?.wins}W / ${metrics?.losses}L`} />
+                      <StatCard icon={TrendingUp} label="Profit Factor" value={metrics?.profitFactor ?? "—"} color={metrics?.profitFactor && metrics.profitFactor >= 1.5 ? "text-green-500" : "text-orange-400"} sub="Gross win / gross loss" />
+                      <StatCard icon={AlertTriangle} label="Max Drawdown" value={`${metrics?.maxDrawdownPct}%`} color={metrics?.maxDrawdownPct && metrics.maxDrawdownPct > 10 ? "text-destructive" : "text-orange-400"} sub="Peak-to-trough" />
+                      <StatCard icon={DollarSign} label="Avg Win vs Loss" value={`$${metrics?.avgWin}`} sub={`Avg loss: $${metrics?.avgLoss}`} color="text-primary" />
+                    </div>
+
+                    {/* Equity curve */}
+                    <div className="bg-card/40 border border-border rounded-xl p-5">
+                      <p className="text-sm font-bold mb-4 flex items-center gap-2">
+                        <TrendingUp className="w-4 h-4 text-primary" /> Equity Curve
+                      </p>
+                      <div className="h-56">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <LineChart data={equityCurve}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#ffffff08" />
+                            <XAxis dataKey="trade" tick={{ fontSize: 9, fill: "#666" }} label={{ value: "Trade #", position: "insideBottom", offset: -5, fontSize: 9, fill: "#666" }} />
+                            <YAxis tick={{ fontSize: 9, fill: "#666" }} tickFormatter={v => `$${(v / 1000).toFixed(1)}k`} />
+                            <Tooltip formatter={(v: any) => [`$${Number(v).toFixed(2)}`, "Balance"]} contentStyle={{ background: "#1a1a2e", border: "1px solid #333", borderRadius: 8 }} />
+                            <ReferenceLine y={STARTING_BALANCE} stroke="#444" strokeDasharray="4 4" />
+                            <Line type="monotone" dataKey="balance" stroke="#7c3aed" strokeWidth={2} dot={false} />
+                          </LineChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
+
+                    {/* By symbol */}
+                    <div className="grid md:grid-cols-2 gap-6">
+                      <div className="bg-card/40 border border-border rounded-xl p-5">
+                        <p className="text-sm font-bold mb-4 flex items-center gap-2">
+                          <BarChart2 className="w-4 h-4 text-accent" /> P&L by Symbol
+                        </p>
+                        <div className="h-44">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <BarChart data={bySymbol}>
+                              <CartesianGrid strokeDasharray="3 3" stroke="#ffffff08" />
+                              <XAxis dataKey="symbol" tick={{ fontSize: 9, fill: "#666" }} />
+                              <YAxis tick={{ fontSize: 9, fill: "#666" }} tickFormatter={v => `$${v}`} />
+                              <Tooltip formatter={(v: any) => [`$${Number(v).toFixed(2)}`, "P&L"]} contentStyle={{ background: "#1a1a2e", border: "1px solid #333", borderRadius: 8 }} />
+                              <Bar dataKey="pl" radius={[4, 4, 0, 0]}>
+                                {bySymbol.map((entry, i) => (
+                                  <Cell key={i} fill={entry.pl >= 0 ? "#22c55e" : "#ef4444"} />
+                                ))}
+                              </Bar>
+                            </BarChart>
+                          </ResponsiveContainer>
+                        </div>
+                      </div>
+
+                      <div className="bg-card/40 border border-border rounded-xl p-5">
+                        <p className="text-sm font-bold mb-4 flex items-center gap-2">
+                          <Award className="w-4 h-4 text-yellow-400" /> Win Rate by Symbol
+                        </p>
+                        <div className="space-y-2">
+                          {bySymbol.map(s => (
+                            <div key={s.symbol} className="flex items-center gap-3">
+                              <span className="font-mono text-xs w-16 shrink-0">{s.symbol}</span>
+                              <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
+                                <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${s.winRate}%` }} />
+                              </div>
+                              <span className="font-mono text-xs w-10 text-right">{s.winRate}%</span>
+                              <span className={`font-mono text-xs w-16 text-right ${s.pl >= 0 ? "text-green-500" : "text-destructive"}`}>
+                                {s.pl >= 0 ? "+" : ""}${s.pl}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Trade history table */}
+                    <div className="bg-card/40 border border-border rounded-xl overflow-hidden">
+                      <div className="bg-card/60 px-5 py-4 border-b border-border flex items-center gap-2">
+                        <Target className="w-4 h-4 text-primary" />
+                        <h3 className="font-bold">Recent Trades</h3>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-xs">
+                          <thead>
+                            <tr className="border-b border-border/50 text-muted-foreground font-mono uppercase tracking-wider text-[10px]">
+                              {["Symbol", "Type", "Entry", "Close", "P&L", "Closed"].map(h => (
+                                <th key={h} className="px-4 py-2.5 text-left">{h}</th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {[...history].sort((a, b) => new Date(b.closedAt!).getTime() - new Date(a.closedAt!).getTime()).slice(0, 20).map((p) => (
+                              <tr key={p.id} className="border-b border-border/30 hover:bg-muted/20 transition-colors">
+                                <td className="px-4 py-2.5 font-mono font-bold">{p.symbol}</td>
+                                <td className={`px-4 py-2.5 font-bold ${p.type === "BUY" ? "text-green-500" : "text-red-400"}`}>{p.type}</td>
+                                <td className="px-4 py-2.5 font-mono">{p.entryPrice.toFixed(5)}</td>
+                                <td className="px-4 py-2.5 font-mono">{(p.currentPrice || p.entryPrice).toFixed(5)}</td>
+                                <td className={`px-4 py-2.5 font-mono font-bold ${(p.profit || 0) >= 0 ? "text-green-500" : "text-destructive"}`}>
+                                  {(p.profit || 0) >= 0 ? "+" : ""}${(p.profit || 0).toFixed(2)}
+                                </td>
+                                <td className="px-4 py-2.5 text-muted-foreground">{p.closedAt ? format(new Date(p.closedAt), "MMM d, HH:mm") : "—"}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </motion.div>
+            )}
+
+            {activeTab === "backtest" && (
+              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+                <BacktestPanel strategy={strategy} />
+              </motion.div>
+            )}
+
+            {activeTab === "leaderboard" && (
+              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+                <LeaderboardPanel />
+              </motion.div>
+            )}
+          </div>
+        </div>
+      </div>
+    </AppLayout>
+  );
+}

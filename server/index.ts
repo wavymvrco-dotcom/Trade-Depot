@@ -4,6 +4,7 @@ import MemoryStore from "memorystore";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
+import { startAutoTradeWorker, startAlertWatcher } from "./autotrade";
 
 const app = express();
 const httpServer = createServer(app);
@@ -72,6 +73,8 @@ app.use((req, res, next) => {
 
 (async () => {
   await registerRoutes(httpServer, app);
+  startAutoTradeWorker();
+  startAlertWatcher();
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
