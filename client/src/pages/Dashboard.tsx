@@ -133,7 +133,7 @@ export default function Dashboard() {
               
               {/* Chart */}
               <div className="flex-1 min-h-0">
-                <ChartPanel />
+                <ChartPanel symbol={activeTab.symbol} />
               </div>
             </ResizablePanel>
             
