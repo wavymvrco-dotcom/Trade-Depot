@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, real, boolean, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -7,12 +7,103 @@ export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,
 });
-
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
+
+export const strategies = pgTable("strategies", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  name: text("name").notNull(),
+  goal: text("goal").notNull(),
+  style: text("style").notNull(),
+  description: text("description"),
+  riskPercent: real("risk_percent").notNull().default(2.0),
+  maxPositions: integer("max_positions").notNull().default(3),
+  rrRatio: real("rr_ratio").notNull().default(2.5),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertStrategySchema = createInsertSchema(strategies).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertStrategy = z.infer<typeof insertStrategySchema>;
+export type Strategy = typeof strategies.$inferSelect;
+
+export const positions = pgTable("positions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  symbol: text("symbol").notNull(),
+  type: text("type").notNull(),
+  size: real("size").notNull(),
+  entryPrice: real("entry_price").notNull(),
+  currentPrice: real("current_price"),
+  stopLoss: real("stop_loss"),
+  takeProfit: real("take_profit"),
+  profit: real("profit").notNull().default(0),
+  status: text("status").notNull().default("open"),
+  openedAt: timestamp("opened_at").defaultNow(),
+  closedAt: timestamp("closed_at"),
+  aiSignal: boolean("ai_signal").notNull().default(false),
+});
+
+export const insertPositionSchema = createInsertSchema(positions).omit({
+  id: true,
+  openedAt: true,
+  closedAt: true,
+});
+export type InsertPosition = z.infer<typeof insertPositionSchema>;
+export type Position = typeof positions.$inferSelect;
+
+export const aiSignals = pgTable("ai_signals", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  symbol: text("symbol").notNull(),
+  action: text("action").notNull(),
+  confidence: integer("confidence").notNull(),
+  reasoning: text("reasoning").notNull(),
+  entryPrice: real("entry_price"),
+  stopLoss: real("stop_loss"),
+  takeProfit: real("take_profit"),
+  size: real("size").notNull().default(0.1),
+  status: text("status").notNull().default("pending"),
+  executedAt: timestamp("executed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertAiSignalSchema = createInsertSchema(aiSignals).omit({
+  id: true,
+  createdAt: true,
+  executedAt: true,
+});
+export type InsertAiSignal = z.infer<typeof insertAiSignalSchema>;
+export type AiSignal = typeof aiSignals.$inferSelect;
+
+export const userSettings = pgTable("user_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().unique(),
+  brokerType: text("broker_type").default("mql5"),
+  tradingViewUser: text("tradingview_user"),
+  perplexityApiKey: text("perplexity_api_key"),
+  notifications: boolean("notifications").notNull().default(true),
+  autoTrade: boolean("auto_trade").notNull().default(false),
+  riskMode: text("risk_mode").default("moderate"),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertUserSettingsSchema = createInsertSchema(userSettings).omit({
+  id: true,
+  updatedAt: true,
+});
+export type InsertUserSettings = z.infer<typeof insertUserSettingsSchema>;
+export type UserSettings = typeof userSettings.$inferSelect;
