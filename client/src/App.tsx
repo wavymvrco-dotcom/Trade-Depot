@@ -12,6 +12,7 @@ const Analysis = lazy(() => import("@/pages/Analysis"));
 const News = lazy(() => import("@/pages/News"));
 const AIAdvisor = lazy(() => import("@/pages/AIAdvisor"));
 const Settings = lazy(() => import("@/pages/Settings"));
+const Strategy = lazy(() => import("@/pages/Strategy"));
 
 function Router() {
   const [location, setLocation] = useLocation();
@@ -36,6 +37,11 @@ function Router() {
       <Route path="/news">
         <Suspense fallback={<div className="w-full h-full bg-background" />}>
           <News />
+        </Suspense>
+      </Route>
+      <Route path="/strategy">
+        <Suspense fallback={<div className="w-full h-full bg-background" />}>
+          <Strategy />
         </Suspense>
       </Route>
       <Route path="/ai">

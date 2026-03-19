@@ -9,7 +9,8 @@ import {
   Bell,
   HelpCircle,
   Menu,
-  X
+  X,
+  Target
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
@@ -24,6 +25,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const navItems = [
     { icon: LayoutDashboard, label: "Terminal", path: "/" },
     { icon: LineChart, label: "Analysis", path: "/analysis" },
+    { icon: Target, label: "Strategy", path: "/strategy" },
     { icon: Newspaper, label: "News", path: "/news" },
     { icon: Bot, label: "AI Advisor", path: "/ai" },
     { icon: Settings, label: "Settings", path: "/settings" },

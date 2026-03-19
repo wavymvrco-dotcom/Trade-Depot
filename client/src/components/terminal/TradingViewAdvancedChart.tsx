@@ -2,6 +2,7 @@ import { useEffect, useRef, memo } from 'react';
 
 export const TradingViewAdvancedChart = memo(function TradingViewAdvancedChart({ symbol = "EURUSD" }: { symbol?: string }) {
   const container = useRef<HTMLDivElement>(null);
+  const containerId = useRef(`tv_chart_${Math.random().toString(36).substring(7)}`);
 
   useEffect(() => {
     if (!container.current) return;
@@ -28,7 +29,7 @@ export const TradingViewAdvancedChart = memo(function TradingViewAdvancedChart({
           "hide_top_toolbar": false,
           "hide_legend": false,
           "save_image": false,
-          "container_id": container.current.id,
+          "container_id": containerId.current,
           "allow_symbol_change": true,
           "calendar": false,
           "support_host": "https://www.tradingview.com"
@@ -36,7 +37,6 @@ export const TradingViewAdvancedChart = memo(function TradingViewAdvancedChart({
       }
     };
     
-    container.current.id = `tv_chart_${Math.random().toString(36).substring(7)}`;
     container.current.appendChild(script);
     
     return () => {
@@ -47,6 +47,6 @@ export const TradingViewAdvancedChart = memo(function TradingViewAdvancedChart({
   }, [symbol]);
 
   return (
-    <div className="h-full w-full" ref={container} />
+    <div className="h-full w-full" id={containerId.current} ref={container} />
   );
 });

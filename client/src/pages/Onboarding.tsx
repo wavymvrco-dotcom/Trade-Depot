@@ -38,6 +38,8 @@ export default function Onboarding() {
     apiKey: "",
     aiApiKey: "",
     strategyDesc: "",
+    strategyGoal: "",
+    tradingStyle: "",
     notifyFrequency: "all"
   });
 
@@ -170,10 +172,10 @@ export default function Onboarding() {
               >
                 <div className="flex items-center gap-3 mb-2">
                   <Database className="w-6 h-6 text-accent" />
-                  <h2 className="text-2xl font-bold">Essential Data Feed</h2>
+                  <h2 className="text-2xl font-bold">Essential Data Feeds</h2>
                 </div>
                 <p className="text-muted-foreground mb-6">
-                  TradeAI requires an external data feed to function correctly. This ensures economic impacts, charts, and news are accurately based on real-time market data.
+                  TradeAI requires external data feeds to function correctly. This ensures economic impacts, charts, and news are accurately based on real-time market data.
                 </p>
 
                 <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-4 mb-6">
@@ -195,7 +197,7 @@ export default function Onboarding() {
                       onChange={(e) => setSetupData({...setupData, tradingViewUser: e.target.value})}
                     />
                   </div>
-                  <div className="space-y-2">
+                  <div className="space-y-2 mb-6">
                     <Label>TradingView Password</Label>
                     <Input 
                       type="password" 
@@ -204,6 +206,24 @@ export default function Onboarding() {
                       value={setupData.tradingViewPass}
                       onChange={(e) => setSetupData({...setupData, tradingViewPass: e.target.value})}
                     />
+                  </div>
+                  
+                  <div className="pt-4 border-t border-border">
+                    <Label className="flex justify-between items-center mb-2">
+                      <span className="flex items-center gap-2">
+                        <Bot className="w-4 h-4 text-primary" />
+                        Perplexity Pro API Key
+                      </span>
+                      <span className="text-xs text-muted-foreground font-normal">Highly Recommended</span>
+                    </Label>
+                    <Input 
+                      type="password"
+                      placeholder="pplx-..." 
+                      className="h-12 bg-background/50 text-sm mb-2"
+                      value={setupData.aiApiKey}
+                      onChange={(e) => setSetupData({...setupData, aiApiKey: e.target.value})}
+                    />
+                    <p className="text-[10px] text-muted-foreground">Since you have a Pro subscription, provide your Perplexity API key to enhance the AI's deep market research and real-time news synthesis capabilities.</p>
                   </div>
                 </div>
               </motion.div>
@@ -290,62 +310,62 @@ export default function Onboarding() {
               >
                 <div className="flex items-center gap-3 mb-2">
                   <Bot className="w-6 h-6 text-accent" />
-                  <h2 className="text-2xl font-bold">Strategy & AI Setup</h2>
+                  <h2 className="text-2xl font-bold">Strategy Profiler</h2>
                 </div>
-                <p className="text-muted-foreground mb-6">Describe how the AI should evaluate the market and optionally supercharge it with Perplexity.</p>
+                <p className="text-muted-foreground mb-6">Let's tailor the AI strategy to your exact needs. Answer these questions so the AI can build a profile backed by data and projected ROI.</p>
 
                 <div className="space-y-6">
                   <div className="space-y-3">
                     <Label className="flex justify-between items-center">
-                      <span>Strategy Description</span>
-                      <span className="text-xs text-muted-foreground font-normal">Optional</span>
+                      <span>1. What is your primary trading goal?</span>
                     </Label>
-                    <Textarea 
-                      placeholder="e.g. Focus on EURUSD. Look for breakout patterns and MACD crossovers. Assess economic impact on upswings/downswings. Max risk 2% per trade." 
-                      className="h-24 resize-none bg-background/50 text-sm"
-                      value={setupData.strategyDesc}
-                      onChange={(e) => setSetupData({...setupData, strategyDesc: e.target.value})}
-                    />
+                    <Select 
+                      value={setupData.strategyGoal || ""} 
+                      onValueChange={(val) => setSetupData({...setupData, strategyGoal: val})}
+                    >
+                      <SelectTrigger className="h-12 bg-background/50">
+                        <SelectValue placeholder="Select primary goal" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="aggressive">Aggressive Growth (High Risk, High Reward)</SelectItem>
+                        <SelectItem value="balanced">Balanced Growth (Medium Risk)</SelectItem>
+                        <SelectItem value="conservative">Capital Preservation (Low Risk)</SelectItem>
+                        <SelectItem value="income">Consistent Daily/Weekly Income</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
 
                   <div className="space-y-3">
                     <Label className="flex justify-between items-center">
-                      <span>Perplexity Pro API Key</span>
-                      <span className="text-xs text-muted-foreground font-normal">Highly Recommended</span>
+                      <span>2. Which trading style do you prefer?</span>
                     </Label>
-                    <Input 
-                      type="password"
-                      placeholder="pplx-..." 
-                      className="h-10 bg-background/50 text-sm"
-                      value={setupData.aiApiKey}
-                      onChange={(e) => setSetupData({...setupData, aiApiKey: e.target.value})}
-                    />
-                    <p className="text-[10px] text-muted-foreground">Since you have a Pro subscription, provide your Perplexity API key to enhance the AI's deep market research and real-time news synthesis capabilities.</p>
+                    <Select 
+                      value={setupData.tradingStyle || ""} 
+                      onValueChange={(val) => setSetupData({...setupData, tradingStyle: val})}
+                    >
+                      <SelectTrigger className="h-12 bg-background/50">
+                        <SelectValue placeholder="Select trading style" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="scalping">Scalping (Minutes to Hours)</SelectItem>
+                        <SelectItem value="day">Day Trading (Intraday)</SelectItem>
+                        <SelectItem value="swing">Swing Trading (Days to Weeks)</SelectItem>
+                        <SelectItem value="position">Position Trading (Weeks to Months)</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
 
                   <div className="space-y-3">
-                    <Label>Signal Notification Frequency</Label>
-                    <RadioGroup 
-                      value={setupData.notifyFrequency} 
-                      onValueChange={(val) => setSetupData({...setupData, notifyFrequency: val})}
-                      className="grid grid-cols-1 md:grid-cols-3 gap-3"
-                    >
-                      <Label className="border border-border rounded-lg p-4 flex flex-col items-center gap-2 cursor-pointer hover:bg-muted/50 [&:has(:checked)]:border-primary [&:has(:checked)]:bg-primary/5">
-                        <RadioGroupItem value="all" className="sr-only" />
-                        <span className="font-semibold">All</span>
-                        <span className="text-[10px] text-muted-foreground text-center">Every market swing</span>
-                      </Label>
-                      <Label className="border border-border rounded-lg p-4 flex flex-col items-center gap-2 cursor-pointer hover:bg-muted/50 [&:has(:checked)]:border-primary [&:has(:checked)]:bg-primary/5">
-                        <RadioGroupItem value="high" className="sr-only" />
-                        <span className="font-semibold">High Conviction</span>
-                        <span className="text-[10px] text-muted-foreground text-center">&gt;80% certainty</span>
-                      </Label>
-                      <Label className="border border-border rounded-lg p-4 flex flex-col items-center gap-2 cursor-pointer hover:bg-muted/50 [&:has(:checked)]:border-primary [&:has(:checked)]:bg-primary/5">
-                        <RadioGroupItem value="daily" className="sr-only" />
-                        <span className="font-semibold">Daily Summary</span>
-                        <span className="text-[10px] text-muted-foreground text-center">Once a day</span>
-                      </Label>
-                    </RadioGroup>
+                    <Label className="flex justify-between items-center">
+                      <span>3. Describe any specific indicators or patterns you want the AI to focus on:</span>
+                      <span className="text-xs text-muted-foreground font-normal">Optional</span>
+                    </Label>
+                    <Textarea 
+                      placeholder="e.g. Focus on EURUSD. Look for breakout patterns and MACD crossovers. Assess economic impact on upswings/downswings." 
+                      className="h-20 resize-none bg-background/50 text-sm"
+                      value={setupData.strategyDesc}
+                      onChange={(e) => setSetupData({...setupData, strategyDesc: e.target.value})}
+                    />
                   </div>
                 </div>
               </motion.div>
