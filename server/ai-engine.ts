@@ -258,6 +258,16 @@ function getFallback(symbol: string): number {
   return f[symbol] || 1.0;
 }
 
+// ─── Forecast dispatcher (used by routes for momentum forecast) ───────────────
+
+export async function callAiProviderForForecast(
+  provider: string,
+  settings: Record<string, any>,
+  prompt: string
+): Promise<any> {
+  return callAiProvider(provider, settings, prompt);
+}
+
 // ─── Main export ──────────────────────────────────────────────────────────────
 
 export async function generateAiSignal(userId: string, symbol?: string) {

@@ -27,6 +27,7 @@ export const strategies = pgTable("strategies", {
   riskPercent: real("risk_percent").notNull().default(2.0),
   maxPositions: integer("max_positions").notNull().default(3),
   rrRatio: real("rr_ratio").notNull().default(2.5),
+  accountSize: real("account_size").default(10000),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
