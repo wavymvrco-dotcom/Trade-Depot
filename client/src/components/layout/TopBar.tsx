@@ -1,10 +1,12 @@
 import { useState, useEffect } from "react";
-import { LineChart, TrendingUp, DollarSign, Percent, AlertCircle, Menu, LogOut, User } from "lucide-react";
+import { LineChart, TrendingUp, DollarSign, Percent, AlertCircle, Menu, LogOut } from "lucide-react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { usePositions, usePositionHistory } from "@/hooks/useApi";
 import type { Position } from "@shared/schema";
+
+const STARTING_BALANCE = 10_000;
 
 export function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
   const { user, logout } = useAuth();
@@ -14,25 +16,30 @@ export function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
   const openPositions = rawOpen as Position[];
   const history = rawHistory as Position[];
 
-  const [equity, setEquity] = useState(10450.20);
-  const balance = 10450.20;
+  const closedPL = history.reduce((s, p) => s + (p.profit || 0), 0);
+  const balance = STARTING_BALANCE + closedPL;
+
+  const openUnrealizedPL = openPositions.reduce((s, p) => s + (p.profit || 0), 0);
+  const [equity, setEquity] = useState(balance + openUnrealizedPL);
 
   useEffect(() => {
-    const openPL = openPositions.reduce((s, p) => s + (p.profit || 0), 0);
-    setEquity(balance + openPL + (Math.random() - 0.5) * 2);
-  }, [openPositions]);
+    setEquity(balance + openUnrealizedPL + (Math.random() - 0.5) * 1.5);
+  }, [balance, openUnrealizedPL]);
 
   useEffect(() => {
     const interval = setInterval(() => {
-      setEquity(prev => prev + (Math.random() - 0.5) * 3);
+      setEquity(prev => {
+        const drift = (Math.random() - 0.49) * 2;
+        return Math.max(balance * 0.5, prev + drift);
+      });
     }, 4000);
     return () => clearInterval(interval);
-  }, []);
+  }, [balance]);
 
-  const wins = history.filter((p) => p.profit > 0).length;
+  const wins = history.filter((p) => (p.profit || 0) > 0).length;
   const winRate = history.length > 0 ? Math.round((wins / history.length) * 100) : 0;
   const equityChange = equity - balance;
-  const equityPercent = (equityChange / balance) * 100;
+  const equityPercent = balance > 0 ? (equityChange / balance) * 100 : 0;
 
   return (
     <div className="h-16 border-b border-border bg-card/40 backdrop-blur-md flex items-center justify-between px-4 md:px-6 gap-4">
@@ -56,7 +63,9 @@ export function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
           </div>
           <div>
             <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Balance</p>
-            <p className="font-mono font-bold text-sm">${balance.toLocaleString("en-US", { minimumFractionDigits: 2 })}</p>
+            <p className="font-mono font-bold text-sm">
+              ${balance.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+            </p>
           </div>
         </motion.div>
 
@@ -67,7 +76,10 @@ export function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
           <div>
             <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Equity</p>
             <p className={`font-mono font-bold text-sm ${equityChange >= 0 ? "text-green-500" : "text-destructive"}`}>
-              ${equity.toFixed(2)} <span className="text-[10px]">({equityPercent >= 0 ? "+" : ""}{equityPercent.toFixed(2)}%)</span>
+              ${equity.toFixed(2)}
+              <span className="text-[10px] ml-1">
+                ({equityPercent >= 0 ? "+" : ""}{equityPercent.toFixed(2)}%)
+              </span>
             </p>
           </div>
         </motion.div>
