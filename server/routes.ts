@@ -2,6 +2,7 @@ import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { generateAiSignal, getMarketPrices } from "./ai-engine";
+import { fetchLivePrices, verifyPolygonConnection, getMarketDataStatus } from "./marketdata";
 import { insertStrategySchema, insertPositionSchema, insertUserSchema } from "@shared/schema";
 import { z } from "zod";
 
@@ -56,9 +57,26 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     res.json({ id: user.id, username: user.username });
   });
 
-  // --- Market Prices (live simulation) ---
-  app.get("/api/market/prices", (_req: Request, res: Response) => {
-    res.json(getMarketPrices());
+  // --- Market Prices (Twelve Data live feed, falls back to simulation) ---
+  app.get("/api/market/prices", async (_req: Request, res: Response) => {
+    try {
+      const prices = await fetchLivePrices();
+      const status = getMarketDataStatus();
+      res.json({ prices, meta: { source: status.status, provider: status.provider, hasApiKey: status.hasApiKey, cacheAge: status.cacheAge } });
+    } catch {
+      res.json({ prices: {}, meta: { source: "failed", provider: "Twelve Data", hasApiKey: false } });
+    }
+  });
+
+  // --- Verify Twelve Data connection ---
+  app.post("/api/market/verify", async (_req: Request, res: Response) => {
+    const result = await verifyPolygonConnection();
+    res.json({ ...result, provider: "Twelve Data" });
+  });
+
+  // --- Market data status ---
+  app.get("/api/market/status", (_req: Request, res: Response) => {
+    res.json(getMarketDataStatus());
   });
 
   // --- AI Signals ---

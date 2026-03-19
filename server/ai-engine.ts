@@ -1,4 +1,5 @@
 import { storage } from "./storage";
+import { fetchLivePrices } from "./marketdata";
 import type { AiSignal } from "@shared/schema";
 
 const SYMBOLS = ["EURUSD", "GBPUSD", "USDJPY", "AUDUSD", "USDCAD", "XAUUSD", "GBPJPY"];
