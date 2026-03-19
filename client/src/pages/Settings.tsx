@@ -273,13 +273,13 @@ export default function Settings() {
                       <BarChart2 className="w-4 h-4 text-green-400" />
                     </div>
                     <div>
-                      <p className="font-semibold text-sm">Twelve Data — Live Prices</p>
+                      <p className="font-semibold text-sm">Yahoo Finance — Live Prices</p>
                       <p className="text-[11px] text-muted-foreground">
                         {marketStatus?.status === "connected"
-                          ? `Connected · ${marketStatus.provider} · Shared key`
-                          : marketStatus?.hasApiKey
-                          ? "API key present — click Verify to test"
-                          : "No API key — prices are simulated"}
+                          ? "Connected · Real-time forex · No API key required"
+                          : marketStatus?.status === "failed"
+                          ? "Connection failed — check server connectivity"
+                          : "Free real-time feed · No account needed"}
                       </p>
                     </div>
                   </div>
@@ -291,9 +291,9 @@ export default function Settings() {
                 <div className="p-5 space-y-3">
                   <div className="bg-muted/20 border border-border rounded-lg p-3 text-xs space-y-1">
                     <p className="font-semibold text-foreground flex items-center gap-1.5">
-                      <Radio className="w-3.5 h-3.5 text-green-400" /> Shared server-side key
+                      <Radio className="w-3.5 h-3.5 text-green-400" /> No API key required
                     </p>
-                    <p className="text-muted-foreground">This key is embedded in the server — all users get live forex prices automatically. No individual accounts needed.</p>
+                    <p className="text-muted-foreground">Prices come directly from Yahoo Finance — completely free, no account or key needed. All users get real-time forex data automatically.</p>
                     {marketStatus?.cacheAge != null && (
                       <p className="text-muted-foreground">Cache age: <span className="font-mono text-foreground">{Math.round(marketStatus.cacheAge / 1000)}s</span> · Refreshes every 30s</p>
                     )}

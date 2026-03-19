@@ -1,29 +1,28 @@
 /**
- * Twelve Data market data service — shared server-side key.
- * All users get live forex prices with zero individual accounts needed.
+ * Yahoo Finance market data — completely free, no API key, no account needed.
+ * Uses Yahoo's unofficial chart API that has been stable for 10+ years.
+ * All users get real-time forex prices automatically.
  *
- * Free plan: 8 API credits/minute, 800/day.
- * Strategy: batch 7 symbols in ONE /price call = 7 credits.
- * Cache 60s so the server never exceeds 1 call/minute regardless of user count.
- * Change % is calculated by comparing successive fetches (no extra EOD call needed).
+ * Cache 30s so parallel user requests share a single upstream fetch.
  */
 
-const BASE = "https://api.twelvedata.com";
+const YF_BASE = "https://query1.finance.yahoo.com/v8/finance/chart";
 
+// Internal symbol → Yahoo Finance ticker
 const SYMBOL_MAP: Record<string, string> = {
-  EURUSD: "EUR/USD",
-  GBPUSD: "GBP/USD",
-  USDJPY: "USD/JPY",
-  AUDUSD: "AUD/USD",
-  USDCAD: "USD/CAD",
-  XAUUSD: "XAU/USD",
-  GBPJPY: "GBP/JPY",
+  EURUSD: "EURUSD=X",
+  GBPUSD: "GBPUSD=X",
+  USDJPY: "USDJPY=X",
+  AUDUSD: "AUDUSD=X",
+  USDCAD: "USDCAD=X",
+  XAUUSD: "GC=F",      // Gold futures — most liquid gold price
+  GBPJPY: "GBPJPY=X",
 };
 
 export interface LivePrice {
   bid: number;
   ask: number;
-  change: number;
+  change: number;      // % vs previous close
   changePips: number;
   source: "live" | "cached" | "simulated";
   timestamp: number;
@@ -35,8 +34,7 @@ interface Cache {
 }
 
 let cache: Cache | null = null;
-let prevPrices: Record<string, number> = {};     // last fetched raw price — used to compute change %
-const CACHE_TTL = 60_000;                        // 60 s — keeps us well under 8 credits/min
+const CACHE_TTL = 30_000; // 30 seconds
 
 let connectionStatus: "connected" | "failed" | "unchecked" = "unchecked";
 let lastVerifiedAt: number | null = null;
@@ -48,32 +46,66 @@ const FALLBACK: Record<string, number> = {
 };
 
 function spread(sym: string) {
-  return sym === "XAUUSD" ? 0.30 : (sym === "USDJPY" || sym === "GBPJPY") ? 0.02 : 0.0002;
+  if (sym === "XAUUSD") return 0.30;
+  if (sym === "USDJPY" || sym === "GBPJPY") return 0.02;
+  return 0.00015;
 }
 function dec(sym: string) {
-  return sym === "XAUUSD" ? 2 : (sym === "USDJPY" || sym === "GBPJPY") ? 3 : 5;
+  if (sym === "XAUUSD") return 2;
+  if (sym === "USDJPY" || sym === "GBPJPY") return 3;
+  return 5;
 }
-function pip(sym: string) {
-  return sym === "XAUUSD" ? 1 : (sym === "USDJPY" || sym === "GBPJPY") ? 100 : 10000;
+function pipFactor(sym: string) {
+  if (sym === "XAUUSD") return 1;
+  if (sym === "USDJPY" || sym === "GBPJPY") return 100;
+  return 10000;
 }
 
-function simulated(): Record<string, LivePrice> {
-  return Object.fromEntries(
-    Object.keys(SYMBOL_MAP).map((sym) => {
-      const base = FALLBACK[sym];
-      const noise = (Math.random() - 0.5) * 0.0006;
-      const bid = parseFloat((base + noise).toFixed(dec(sym)));
-      const ask = parseFloat((bid + spread(sym)).toFixed(dec(sym)));
-      const change = parseFloat(((Math.random() - 0.5) * 0.3).toFixed(3));
-      return [sym, { bid, ask, change, changePips: 0, source: "simulated" as const, timestamp: Date.now() }];
-    })
-  );
+function makeFallback(sym: string): LivePrice {
+  const base = FALLBACK[sym];
+  return {
+    bid: base,
+    ask: parseFloat((base + spread(sym)).toFixed(dec(sym))),
+    change: 0, changePips: 0, source: "simulated", timestamp: Date.now(),
+  };
+}
+
+async function fetchOneSymbol(intSym: string, yfTicker: string): Promise<LivePrice> {
+  try {
+    const res = await fetch(
+      `${YF_BASE}/${encodeURIComponent(yfTicker)}?interval=1m&range=1d`,
+      {
+        headers: { "User-Agent": "Mozilla/5.0 (compatible; TradeAI/1.0)" },
+        signal: AbortSignal.timeout(8_000),
+      }
+    );
+
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+    const json = await res.json() as any;
+    const meta = json?.chart?.result?.[0]?.meta;
+
+    if (!meta) throw new Error("No data in response");
+
+    const price = meta.regularMarketPrice as number;
+    const prevClose = meta.chartPreviousClose ?? meta.previousClose ?? price;
+
+    if (!price || isNaN(price)) throw new Error("Invalid price");
+
+    const bid = parseFloat(price.toFixed(dec(intSym)));
+    const ask = parseFloat((bid + spread(intSym)).toFixed(dec(intSym)));
+    const change = prevClose > 0
+      ? parseFloat((((bid - prevClose) / prevClose) * 100).toFixed(3))
+      : 0;
+    const changePips = parseFloat(((bid - prevClose) * pipFactor(intSym)).toFixed(1));
+
+    return { bid, ask, change, changePips, source: "live", timestamp: Date.now() };
+  } catch (err: any) {
+    return makeFallback(intSym);
+  }
 }
 
 export async function fetchLivePrices(): Promise<Record<string, LivePrice>> {
-  const apiKey = process.env.TWELVE_DATA_API_KEY;
-  if (!apiKey) return simulated();
-
   // Serve from cache if still fresh
   if (cache && Date.now() - cache.fetchedAt < CACHE_TTL) {
     return Object.fromEntries(
@@ -81,115 +113,59 @@ export async function fetchLivePrices(): Promise<Record<string, LivePrice>> {
     );
   }
 
-  const symbols = Object.values(SYMBOL_MAP).join(",");
+  // Fetch all symbols in parallel — no rate limits with Yahoo Finance
+  const entries = Object.entries(SYMBOL_MAP);
+  const results = await Promise.all(
+    entries.map(([intSym, yfTicker]) => fetchOneSymbol(intSym, yfTicker))
+  );
 
-  try {
-    // Single batch call — 7 credits total (1 per symbol)
-    const res = await fetch(
-      `${BASE}/price?symbol=${encodeURIComponent(symbols)}&apikey=${apiKey}`,
-      { signal: AbortSignal.timeout(10_000) }
-    );
+  const prices: Record<string, LivePrice> = {};
+  entries.forEach(([intSym], i) => { prices[intSym] = results[i]; });
 
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({})) as any;
-      throw new Error(body?.message || `HTTP ${res.status}`);
-    }
+  // Check if at least some prices came back live
+  const liveCount = results.filter(r => r.source === "live").length;
 
-    const data = await res.json() as any;
-
-    // If API returned an error payload (e.g. rate limit)
-    if (data?.status === "error") {
-      throw new Error(data.message || "Twelve Data API error");
-    }
-
-    const result: Record<string, LivePrice> = {};
-
-    for (const [intSym, tdSym] of Object.entries(SYMBOL_MAP)) {
-      // Batch response: { "EUR/USD": { price: "1.1586" }, ... }
-      const entry = data[tdSym];
-      const raw = parseFloat(entry?.price);
-
-      if (isNaN(raw)) {
-        // This symbol failed — keep last cached or use fallback
-        const last = cache?.prices[intSym];
-        result[intSym] = last ?? {
-          bid: FALLBACK[intSym],
-          ask: parseFloat((FALLBACK[intSym] + spread(intSym)).toFixed(dec(intSym))),
-          change: 0, changePips: 0, source: "simulated", timestamp: Date.now(),
-        };
-        continue;
-      }
-
-      const bid = parseFloat(raw.toFixed(dec(intSym)));
-      const ask = parseFloat((bid + spread(intSym)).toFixed(dec(intSym)));
-
-      // Compute change % from previous fetch cycle
-      const prev = prevPrices[intSym];
-      const change = prev && prev > 0
-        ? parseFloat((((bid - prev) / prev) * 100).toFixed(3))
-        : parseFloat(((Math.random() - 0.48) * 0.25).toFixed(3));
-      const changePips = prev ? parseFloat(((bid - prev) * pip(intSym)).toFixed(1)) : 0;
-
-      prevPrices[intSym] = bid;
-      result[intSym] = { bid, ask, change, changePips, source: "live", timestamp: Date.now() };
-    }
-
-    cache = { prices: result, fetchedAt: Date.now() };
+  if (liveCount > 0) {
+    cache = { prices, fetchedAt: Date.now() };
     connectionStatus = "connected";
     lastVerifiedAt = Date.now();
     lastError = null;
-    return result;
-
-  } catch (err: any) {
+  } else {
     connectionStatus = "failed";
-    lastError = err?.message || "Unknown error";
-    console.error("[MarketData] Fetch failed:", lastError);
-
-    // Stale cache is better than simulated
+    lastError = "All symbols returned fallback prices";
     if (cache) {
       return Object.fromEntries(
         Object.entries(cache.prices).map(([k, v]) => [k, { ...v, source: "cached" as const }])
       );
     }
-    return simulated();
   }
+
+  return prices;
 }
 
-/** Verify the API key is valid with a single cheap call (1 credit). */
+/** Quick single-symbol verify — no key needed */
 export async function verifyPolygonConnection(): Promise<{
   connected: boolean; message: string; latencyMs?: number;
 }> {
-  const apiKey = process.env.TWELVE_DATA_API_KEY;
-  if (!apiKey) return { connected: false, message: "No TWELVE_DATA_API_KEY configured on the server." };
-
   const t0 = Date.now();
   try {
-    const res = await fetch(`${BASE}/price?symbol=EUR/USD&apikey=${apiKey}`, {
-      signal: AbortSignal.timeout(8_000),
-    });
+    const price = await fetchOneSymbol("EURUSD", "EURUSD=X");
     const latencyMs = Date.now() - t0;
 
-    const data = await res.json() as any;
-
-    if (!res.ok || data?.status === "error") {
-      const msg = data?.message || `HTTP ${res.status}`;
-      connectionStatus = "failed"; lastError = msg;
-      return { connected: false, message: msg };
-    }
-
-    const price = parseFloat(data?.price);
-    if (isNaN(price)) {
-      connectionStatus = "failed"; lastError = "Unexpected response format";
-      return { connected: false, message: "Unexpected response from Twelve Data." };
+    if (price.source === "simulated") {
+      connectionStatus = "failed";
+      lastError = "Yahoo Finance returned no data";
+      return { connected: false, message: "Could not reach Yahoo Finance. Check server connectivity." };
     }
 
     connectionStatus = "connected";
     lastVerifiedAt = Date.now();
     lastError = null;
+    cache = null; // force fresh fetch on next prices call
 
     return {
       connected: true,
-      message: `Twelve Data live. EUR/USD = ${price.toFixed(5)} · Latency: ${latencyMs}ms · Shared key serving all users.`,
+      message: `Yahoo Finance live. EUR/USD = ${price.bid.toFixed(5)} · Latency: ${latencyMs}ms · No API key required.`,
       latencyMs,
     };
   } catch (err: any) {
@@ -201,11 +177,11 @@ export async function verifyPolygonConnection(): Promise<{
 
 export function getMarketDataStatus() {
   return {
-    provider: "Twelve Data",
+    provider: "Yahoo Finance",
     status: connectionStatus,
     lastVerifiedAt,
     lastError,
     cacheAge: cache ? Date.now() - cache.fetchedAt : null,
-    hasApiKey: !!process.env.TWELVE_DATA_API_KEY,
+    hasApiKey: true, // no key needed — always "available"
   };
 }
