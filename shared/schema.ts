@@ -56,6 +56,7 @@ export const positions = pgTable("positions", {
   openedAt: timestamp("opened_at").defaultNow(),
   closedAt: timestamp("closed_at"),
   aiSignal: boolean("ai_signal").notNull().default(false),
+  brokerTradeId: text("broker_trade_id"),
 });
 
 export const insertPositionSchema = createInsertSchema(positions).omit({
@@ -99,6 +100,7 @@ export const userSettings = pgTable("user_settings", {
   mql5Password: text("mql5_password"),
   brokerServer: text("broker_server"),
   brokerApiKey: text("broker_api_key"),
+  brokerAccountId: text("broker_account_id"),
   // Connection status
   brokerConnected: boolean("broker_connected").default(false),
   brokerConnectedAt: timestamp("broker_connected_at"),

@@ -5,6 +5,7 @@ import { storage } from "./storage";
 import { generateAiSignal, getMarketPrices } from "./ai-engine";
 import { fetchLivePrices, verifyPolygonConnection, getMarketDataStatus } from "./marketdata";
 import { fetchEconomicCalendar } from "./calendar";
+import { getOandaAccountId } from "./brokers/oanda";
 import { insertStrategySchema, insertPositionSchema, insertUserSchema, insertPriceAlertSchema, insertNotificationSchema, insertTradeJournalSchema } from "@shared/schema";
 import { z } from "zod";
 
@@ -591,20 +592,12 @@ Respond ONLY with this JSON:
 
     if (brokerType === "oanda") {
       if (!brokerApiKey) return res.json({ connected: false, message: "Please enter your OANDA API key." });
-      try {
-        const r = await fetch("https://api-fxtrade.oanda.com/v3/accounts", {
-          headers: { "Authorization": `Bearer ${brokerApiKey}` },
-        });
-        if (r.ok) {
-          const data: any = await r.json();
-          const accountId = data?.accounts?.[0]?.id || "unknown";
-          await storage.upsertUserSettings({ userId, brokerType, brokerApiKey, brokerConnected: true, brokerConnectedAt: new Date() } as any);
-          return res.json({ connected: true, message: `OANDA account ${accountId} connected.`, mode: "live" });
-        } else {
-          return res.json({ connected: false, message: "OANDA authentication failed. Check your API key." });
-        }
-      } catch {
-        return res.json({ connected: false, message: "Could not reach OANDA servers." });
+      const accountId = await getOandaAccountId(brokerApiKey);
+      if (accountId) {
+        await storage.upsertUserSettings({ userId, brokerType, brokerApiKey, brokerAccountId: accountId, brokerConnected: true, brokerConnectedAt: new Date() } as any);
+        return res.json({ connected: true, message: `OANDA account ${accountId} connected. Live orders will be executed automatically.`, mode: "live", accountId });
+      } else {
+        return res.json({ connected: false, message: "OANDA authentication failed. Check your API key or try your practice account key." });
       }
     }
 
@@ -729,6 +722,47 @@ Respond ONLY with this JSON:
     try {
       const board = await storage.getLeaderboard();
       res.json(board);
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  // Get a trader's public strategy (for copy trading)
+  app.get("/api/leaderboard/:userId/strategy", async (req: Request, res: Response) => {
+    try {
+      const { userId } = req.params;
+      const strategy = await storage.getActiveStrategy(userId);
+      if (!strategy) return res.status(404).json({ message: "No active strategy found for this trader." });
+      const user = await storage.getUser(userId);
+      res.json({ ...strategy, username: user?.username });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  // Copy another trader's strategy
+  app.post("/api/strategy/copy", async (req: Request, res: Response) => {
+    const myUserId = (req.session as any)?.userId || DEMO_USER_ID;
+    const { fromUserId } = req.body;
+    if (!fromUserId) return res.status(400).json({ message: "fromUserId required" });
+    try {
+      const sourceStrategy = await storage.getActiveStrategy(fromUserId);
+      if (!sourceStrategy) return res.status(404).json({ message: "No active strategy to copy." });
+      const sourceUser = await storage.getUser(fromUserId);
+      await storage.deactivateAllStrategies(myUserId);
+      const copied = await storage.createStrategy({
+        userId: myUserId,
+        name: `${sourceUser?.username ?? "Trader"}'s Strategy (Copied)`,
+        goal: sourceStrategy.goal,
+        style: sourceStrategy.style,
+        description: `Copied from ${sourceUser?.username ?? "another trader"}. Original: ${sourceStrategy.description || ""}`,
+        riskPercent: sourceStrategy.riskPercent,
+        maxPositions: sourceStrategy.maxPositions,
+        rrRatio: sourceStrategy.rrRatio,
+        accountSize: sourceStrategy.accountSize,
+        isActive: true,
+      });
+      res.json({ success: true, strategy: copied });
     } catch (e: any) {
       res.status(500).json({ message: e.message });
     }

@@ -1,6 +1,7 @@
 import { storage } from "./storage";
 import { generateAiSignal } from "./ai-engine";
 import { fetchLivePrices } from "./marketdata";
+import { placeOandaOrder, closeOandaTrade } from "./brokers/oanda";
 
 let running = false;
 
@@ -11,7 +12,6 @@ function pipSize(symbol: string) {
 }
 
 function pipDollarValue(symbol: string, lots: number) {
-  // Standard lot ($10/pip) × lot size. JPY pairs ≈ $7/pip/lot (simplified)
   const base = symbol.includes("JPY") ? 7 : 10;
   return base * lots;
 }
@@ -26,18 +26,17 @@ function calcProfit(type: string, entryPrice: number, exitPrice: number, symbol:
 
 // ─── Smart Trailing Stop ──────────────────────────────────────────────────────
 // Once price moves TRAIL_TRIGGER_PCT of the TP distance in our favour,
-// ratchet the SL up to lock in TRAIL_LOCK_PCT of that same distance.
-// Then keep trailing: SL never moves backward.
+// ratchet the SL to lock in at least TRAIL_LOCK_PCT of that distance.
 
-const TRAIL_TRIGGER_PCT = 0.40; // activate trailing once 40% of TP distance is in profit
-const TRAIL_LOCK_PCT    = 0.15; // lock in at least 15% of TP distance as profit
+const TRAIL_TRIGGER_PCT = 0.40;
+const TRAIL_LOCK_PCT    = 0.15;
 
 async function applyTrailingStop(
   position: { id: string; type: string; symbol: string; entryPrice: number; stopLoss: number | null; takeProfit: number | null },
   currentPrice: number
 ) {
   const { type, entryPrice, stopLoss, takeProfit } = position;
-  if (!takeProfit) return null; // no TP → can't trail
+  if (!takeProfit) return null;
 
   const tpDistance = Math.abs(takeProfit - entryPrice);
   if (tpDistance === 0) return null;
@@ -46,26 +45,21 @@ async function applyTrailingStop(
     ? currentPrice - entryPrice
     : entryPrice - currentPrice;
 
-  // Only activate if price has moved TRAIL_TRIGGER_PCT of TP distance in our favour
   if (currentProfit < tpDistance * TRAIL_TRIGGER_PCT) return null;
 
-  // New SL = entry + TRAIL_LOCK_PCT of TP distance (in our direction)
   const lockDistance = tpDistance * TRAIL_LOCK_PCT;
   const newSL = type === "BUY"
     ? entryPrice + lockDistance
     : entryPrice - lockDistance;
 
-  // Trail further: new SL also follows current price minus TRAIL_LOCK_PCT
   const trailedSL = type === "BUY"
     ? currentPrice - lockDistance
     : currentPrice + lockDistance;
 
-  // Take the best (most protective) SL that doesn't worsen
   const bestNewSL = type === "BUY"
     ? Math.max(newSL, trailedSL)
     : Math.min(newSL, trailedSL);
 
-  // Only update if new SL is better than current SL
   const shouldUpdate = stopLoss == null
     || (type === "BUY"  && bestNewSL > stopLoss)
     || (type === "SELL" && bestNewSL < stopLoss);
@@ -83,6 +77,8 @@ async function checkOpenPositions(prices: Record<string, { bid: number; ask: num
     const openPositions = await storage.getOpenPositions(user.id);
     if (openPositions.length === 0) continue;
 
+    const settings = await storage.getUserSettings(user.id);
+
     for (const pos of openPositions) {
       const price = prices[pos.symbol];
       if (!price) continue;
@@ -90,30 +86,26 @@ async function checkOpenPositions(prices: Record<string, { bid: number; ask: num
       const currentPrice = pos.type === "BUY" ? price.bid : price.ask;
       const lots = pos.size || 0.1;
 
-      // ── 1. Apply trailing stop (update SL if needed) ──────────────────────
+      // ── 1. Apply trailing stop ─────────────────────────────────────────────
       const newSL = await applyTrailingStop(
         { id: pos.id, type: pos.type, symbol: pos.symbol, entryPrice: pos.entryPrice, stopLoss: pos.stopLoss ?? null, takeProfit: pos.takeProfit ?? null },
         currentPrice
       );
       if (newSL !== null) {
         await storage.updatePosition(pos.id, { stopLoss: newSL, currentPrice });
-        console.log(`[AutoTrade] Trailing SL updated → ${newSL} for ${pos.symbol} (${pos.type})`);
+        console.log(`[AutoTrade] Trailing SL → ${newSL} for ${pos.symbol} (${pos.type})`);
       } else {
-        // Still update current price even if SL didn't move
         await storage.updatePosition(pos.id, { currentPrice });
       }
 
-      // Reload position to get potentially updated SL
       const sl = newSL ?? pos.stopLoss;
       const tp = pos.takeProfit;
 
-      // ── 2. Check Take Profit ───────────────────────────────────────────────
+      // ── 2. Check TP/SL ────────────────────────────────────────────────────
       const tpHit = tp != null && (
         (pos.type === "BUY"  && currentPrice >= tp) ||
         (pos.type === "SELL" && currentPrice <= tp)
       );
-
-      // ── 3. Check Stop Loss ────────────────────────────────────────────────
       const slHit = sl != null && (
         (pos.type === "BUY"  && currentPrice <= sl) ||
         (pos.type === "SELL" && currentPrice >= sl)
@@ -121,10 +113,17 @@ async function checkOpenPositions(prices: Record<string, { bid: number; ask: num
 
       if (tpHit || slHit) {
         const profit = calcProfit(pos.type, pos.entryPrice, currentPrice, pos.symbol, lots);
+
+        // ── Close on real broker if applicable ────────────────────────────
+        if (settings?.brokerType === "oanda" && settings.brokerApiKey && settings.brokerAccountId && (pos as any).brokerTradeId) {
+          closeOandaTrade(settings.brokerApiKey, settings.brokerAccountId, (pos as any).brokerTradeId)
+            .catch(e => console.warn(`[OANDA] Failed to close trade on broker: ${e.message}`));
+        }
+
         await storage.closePosition(pos.id, currentPrice, profit);
 
         const reason = tpHit ? "Take Profit" : "Stop Loss";
-        const emoji  = tpHit ? "✅" : (slHit && sl !== pos.stopLoss ? "🔒" : "🛑");
+        const emoji  = tpHit ? "✅" : (newSL !== null ? "🔒" : "🛑");
 
         await storage.createNotification({
           userId: user.id,
@@ -134,7 +133,7 @@ async function checkOpenPositions(prices: Record<string, { bid: number; ask: num
           read: false,
         });
 
-        console.log(`[AutoTrade] ${reason} hit — closed ${pos.symbol} ${pos.type} @ ${currentPrice} | P&L: $${profit} | User: ${user.username}`);
+        console.log(`[AutoTrade] ${reason} → closed ${pos.symbol} ${pos.type} @ ${currentPrice} | P&L: $${profit} | ${user.username}`);
       }
     }
   }
@@ -148,10 +147,8 @@ async function runAutoTradePass() {
   try {
     const prices = await fetchLivePrices().catch(() => ({})) as Record<string, { bid: number; ask: number }>;
 
-    // Always check open positions first (TP/SL + trailing stops)
     await checkOpenPositions(prices);
 
-    // Then handle signal generation & execution for users with auto-trade ON
     const allUsers = await storage.getAllUsers();
     for (const user of allUsers) {
       try {
@@ -166,17 +163,31 @@ async function runAutoTradePass() {
 
         const pending = await storage.getPendingSignal(user.id);
         if (pending) {
-          // Auto-execute pending signal
           await storage.updateSignalStatus(pending.id, "executed");
           const entryPrice = pending.entryPrice || prices[pending.symbol]?.bid || 1;
           const accountSize = (strategy as any).accountSize || 10000;
           const riskPct = strategy.riskPercent || 2;
           const lots = Math.max(0.01, parseFloat(((accountSize * (riskPct / 100)) / 1000).toFixed(2)));
+          const tradeType = pending.action.includes("BUY") ? "BUY" : "SELL";
+
+          // ── Execute on real broker if OANDA ────────────────────────────────
+          let brokerTradeId: string | null = null;
+          if (settings?.brokerType === "oanda" && settings.brokerApiKey && settings.brokerAccountId) {
+            brokerTradeId = await placeOandaOrder(
+              settings.brokerApiKey,
+              settings.brokerAccountId,
+              pending.symbol,
+              tradeType,
+              lots,
+              pending.stopLoss,
+              pending.takeProfit
+            ).catch(e => { console.warn(`[OANDA] Order failed: ${e.message}`); return null; });
+          }
 
           await storage.createPosition({
             userId: user.id,
             symbol: pending.symbol,
-            type: pending.action.includes("BUY") ? "BUY" : "SELL",
+            type: tradeType,
             size: lots,
             entryPrice,
             currentPrice: entryPrice,
@@ -185,17 +196,22 @@ async function runAutoTradePass() {
             profit: 0,
             status: "open",
             aiSignal: true,
-          });
+            brokerTradeId,
+          } as any);
+
+          const brokerNote = brokerTradeId
+            ? ` Sent to OANDA (Trade #${brokerTradeId}).`
+            : settings?.brokerType === "oanda" ? " (OANDA order failed — DB only)." : "";
+
           await storage.createNotification({
             userId: user.id,
             type: "trade",
             title: `⚡ Auto-Trade: ${pending.action} ${pending.symbol}`,
-            message: `Entered at ${entryPrice}. SL: ${pending.stopLoss ?? "none"} | TP: ${pending.takeProfit ?? "none"}. ${pending.reasoning.substring(0, 80)}…`,
+            message: `Entered at ${entryPrice}. SL: ${pending.stopLoss ?? "none"} | TP: ${pending.takeProfit ?? "none"}.${brokerNote} ${pending.reasoning.substring(0, 60)}…`,
             read: false,
           });
-          console.log(`[AutoTrade] Opened ${pending.action} ${pending.symbol} @ ${entryPrice} for ${user.username}`);
+          console.log(`[AutoTrade] Opened ${pending.action} ${pending.symbol} @ ${entryPrice} for ${user.username}${brokerTradeId ? ` [OANDA #${brokerTradeId}]` : ""}`);
         } else {
-          // Generate a new signal — will be executed next pass
           await generateAiSignal(user.id);
           console.log(`[AutoTrade] New signal generated for ${user.username}`);
         }
@@ -210,7 +226,6 @@ async function runAutoTradePass() {
 
 export function startAutoTradeWorker() {
   console.log("[AutoTrade] Worker started — checking every 60s");
-  // Run once immediately on startup (after 5s delay to let DB settle)
   setTimeout(runAutoTradePass, 5_000);
   setInterval(runAutoTradePass, 60_000);
 }
@@ -241,7 +256,7 @@ export async function checkPriceAlerts() {
           message: `${alert.symbol} hit ${currentPrice.toFixed(5)} — your alert of ${alert.targetPrice} (${alert.direction}) was reached. ${alert.label || ""}`,
           read: false,
         });
-        console.log(`[Alert] ${alert.symbol} triggered at ${currentPrice} for user ${alert.userId}`);
+        console.log(`[Alert] ${alert.symbol} triggered @ ${currentPrice} for user ${alert.userId}`);
       }
     }
   } catch (e: any) {

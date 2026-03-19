@@ -294,7 +294,7 @@ export async function generateAiSignal(userId: string, symbol?: string) {
       const raw = await callAiProvider(provider, userSettings as any, prompt);
       const validated = validateSignal(raw, targetSymbol, currentPrice);
       if (validated) {
-        signal = { ...validated, size: 0.1 };
+        signal = validated;
         usedAi = true;
         console.log(`[AI Signal] ${provider.toUpperCase()} generated ${validated.action} for ${targetSymbol} (${validated.confidence}% confidence)`);
       }
@@ -305,20 +305,21 @@ export async function generateAiSignal(userId: string, symbol?: string) {
 
   // Fall back to improved heuristic if no AI or AI failed
   if (!signal) {
-    signal = { ...heuristicSignal(targetSymbol, prices as any), size: 0.1 };
+    signal = heuristicSignal(targetSymbol, prices as any);
     if (!hasProvider) {
       console.log(`[AI Signal] No AI provider connected — using heuristic signal for ${targetSymbol}`);
     }
   }
 
+  const s = signal!;
   return storage.createSignal({
     symbol: targetSymbol,
-    action: signal.action,
-    confidence: signal.confidence,
-    reasoning: signal.reasoning + (usedAi ? `` : ` (Connect an AI provider in Settings for AI-powered analysis.)`),
-    entryPrice: signal.entryPrice,
-    stopLoss: signal.stopLoss,
-    takeProfit: signal.takeProfit,
+    action: s.action,
+    confidence: s.confidence,
+    reasoning: s.reasoning + (usedAi ? `` : ` (Connect an AI provider in Settings for AI-powered analysis.)`),
+    entryPrice: s.entryPrice,
+    stopLoss: s.stopLoss,
+    takeProfit: s.takeProfit,
     size: 0.1,
     userId,
     status: "pending",

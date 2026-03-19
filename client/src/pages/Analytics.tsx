@@ -1,8 +1,8 @@
 import { AppLayout } from "@/components/layout/AppLayout";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   BarChart2, TrendingUp, TrendingDown, Trophy, Target, RefreshCw,
-  Award, Percent, DollarSign, Activity, AlertTriangle, Users,
+  Award, Percent, DollarSign, Activity, AlertTriangle, Users, Copy, Check, X,
 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -11,14 +11,13 @@ import {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip,
   ResponsiveContainer, CartesianGrid, ReferenceLine, Cell,
 } from "recharts";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { usePositionHistory, useActiveStrategy } from "@/hooks/useApi";
 import type { Position, Strategy } from "@shared/schema";
 import { format } from "date-fns";
+import { useToast } from "@/hooks/use-toast";
 
 const STARTING_BALANCE = 10_000;
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function computeEquityCurve(history: Position[]) {
   const sorted = [...history].sort((a, b) =>
@@ -68,8 +67,6 @@ function computeBySymbol(history: Position[]) {
     trades: d.total,
   })).sort((a, b) => b.pl - a.pl);
 }
-
-// ─── Sub-components ───────────────────────────────────────────────────────────
 
 function StatCard({ label, value, sub, color = "text-foreground", icon: Icon }: any) {
   return (
@@ -180,7 +177,113 @@ function BacktestPanel({ strategy }: { strategy: Strategy | null | undefined }) 
   );
 }
 
+// ─── Copy Strategy Modal ───────────────────────────────────────────────────────
+
+function CopyStrategyModal({ trader, onClose, onCopied }: { trader: any; onClose: () => void; onCopied: () => void }) {
+  const { toast } = useToast();
+  const { data: strategy, isLoading } = useQuery<any>({
+    queryKey: ["/api/leaderboard", trader.userId, "strategy"],
+    queryFn: () => apiRequest("GET", `/api/leaderboard/${trader.userId}/strategy`).then(r => r.json()),
+  });
+
+  const copyMutation = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/strategy/copy", { fromUserId: trader.userId }).then(r => r.json()),
+    onSuccess: () => {
+      toast({ title: "Strategy Copied!", description: `Now using ${trader.username}'s strategy.`, className: "border-green-500/50" });
+      onCopied();
+      onClose();
+    },
+    onError: () => toast({ title: "Copy failed", variant: "destructive" }),
+  });
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={onClose}>
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }}
+        className="bg-card border border-border rounded-2xl w-full max-w-md shadow-2xl overflow-hidden"
+        onClick={e => e.stopPropagation()}
+      >
+        <div className="bg-card/80 px-6 py-4 border-b border-border flex items-center justify-between">
+          <div>
+            <h3 className="font-bold text-lg">{trader.username}'s Strategy</h3>
+            <p className="text-xs text-muted-foreground">
+              {trader.trades} trades · {trader.winRate}% win rate ·
+              <span className={trader.totalPL >= 0 ? "text-green-500" : "text-destructive"}>
+                {" "}{trader.totalPL >= 0 ? "+" : ""}${trader.totalPL.toFixed(2)} P&L
+              </span>
+            </p>
+          </div>
+          <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="p-6">
+          {isLoading ? (
+            <div className="flex items-center justify-center py-8 gap-2 text-muted-foreground text-sm">
+              <RefreshCw className="w-4 h-4 animate-spin" /> Loading strategy…
+            </div>
+          ) : strategy?.message ? (
+            <p className="text-muted-foreground text-sm text-center py-6">{strategy.message}</p>
+          ) : strategy ? (
+            <div className="space-y-4">
+              <div>
+                <p className="text-xs text-muted-foreground font-mono uppercase mb-1">Strategy Name</p>
+                <p className="font-semibold">{strategy.name}</p>
+              </div>
+              {strategy.description && (
+                <div>
+                  <p className="text-xs text-muted-foreground font-mono uppercase mb-1">Description</p>
+                  <p className="text-sm text-muted-foreground">{strategy.description}</p>
+                </div>
+              )}
+              <div className="grid grid-cols-3 gap-3">
+                {[
+                  { label: "Risk / Trade", value: `${strategy.riskPercent}%` },
+                  { label: "R:R Ratio", value: `${strategy.rrRatio}:1` },
+                  { label: "Max Positions", value: strategy.maxPositions },
+                ].map(({ label, value }) => (
+                  <div key={label} className="bg-background/50 rounded-lg p-3 border border-border/50 text-center">
+                    <p className="text-[10px] text-muted-foreground font-mono uppercase mb-1">{label}</p>
+                    <p className="font-bold text-primary">{value}</p>
+                  </div>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="bg-background/50 rounded-lg p-3 border border-border/50 text-center">
+                  <p className="text-[10px] text-muted-foreground font-mono uppercase mb-1">Goal</p>
+                  <p className="text-sm font-semibold capitalize">{strategy.goal}</p>
+                </div>
+                <div className="bg-background/50 rounded-lg p-3 border border-border/50 text-center">
+                  <p className="text-[10px] text-muted-foreground font-mono uppercase mb-1">Style</p>
+                  <p className="text-sm font-semibold capitalize">{strategy.style}</p>
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="px-6 pb-6 flex gap-3">
+          <Button variant="outline" className="flex-1" onClick={onClose}>Cancel</Button>
+          <Button
+            className="flex-1 gap-2 bg-primary"
+            onClick={() => copyMutation.mutate()}
+            disabled={copyMutation.isPending || isLoading || !strategy || !!strategy?.message}
+            data-testid="button-copy-strategy"
+          >
+            {copyMutation.isPending
+              ? <><RefreshCw className="w-4 h-4 animate-spin" /> Copying…</>
+              : <><Copy className="w-4 h-4" /> Copy This Strategy</>}
+          </Button>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
 function LeaderboardPanel() {
+  const queryClient = useQueryClient();
+  const [selectedTrader, setSelectedTrader] = useState<any>(null);
   const { data: board = [], isLoading } = useQuery<any[]>({
     queryKey: ["/api/leaderboard"],
     queryFn: () => apiRequest("GET", "/api/leaderboard").then(r => r.json()),
@@ -188,41 +291,62 @@ function LeaderboardPanel() {
   });
 
   return (
-    <div className="bg-card/40 border border-border rounded-xl overflow-hidden">
-      <div className="bg-card/60 px-5 py-4 border-b border-border flex items-center gap-2">
-        <Users className="w-4 h-4 text-primary" />
-        <h3 className="font-bold">Trader Leaderboard</h3>
+    <>
+      <div className="bg-card/40 border border-border rounded-xl overflow-hidden">
+        <div className="bg-card/60 px-5 py-4 border-b border-border flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Users className="w-4 h-4 text-primary" />
+            <h3 className="font-bold">Trader Leaderboard</h3>
+          </div>
+          <p className="text-[11px] text-muted-foreground">Click a trader to copy their strategy</p>
+        </div>
+        {isLoading ? (
+          <div className="flex items-center justify-center py-10 text-muted-foreground text-sm gap-2">
+            <RefreshCw className="w-4 h-4 animate-spin" /> Loading…
+          </div>
+        ) : board.length === 0 ? (
+          <div className="text-center py-10 text-muted-foreground text-sm">No traders yet</div>
+        ) : (
+          <div className="divide-y divide-border/30">
+            {board.map((trader: any, i: number) => (
+              <button
+                key={trader.userId}
+                className={`w-full flex items-center px-5 py-3 gap-4 hover:bg-muted/20 transition-colors text-left ${i === 0 ? "bg-yellow-500/5" : ""}`}
+                onClick={() => setSelectedTrader(trader)}
+                data-testid={`leaderboard-row-${i}`}
+              >
+                <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm shrink-0 ${
+                  i === 0 ? "bg-yellow-500/20 text-yellow-400" :
+                  i === 1 ? "bg-gray-500/20 text-gray-300" :
+                  i === 2 ? "bg-orange-500/20 text-orange-400" :
+                  "bg-muted text-muted-foreground"
+                }`}>
+                  {i === 0 ? <Trophy className="w-4 h-4" /> : i + 1}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-semibold text-sm">{trader.username}</p>
+                  <p className="text-[11px] text-muted-foreground">{trader.trades} trades · {trader.winRate}% win rate</p>
+                </div>
+                <div className={`font-mono font-bold text-sm ${trader.totalPL >= 0 ? "text-green-500" : "text-destructive"}`}>
+                  {trader.totalPL >= 0 ? "+" : ""}${trader.totalPL.toFixed(2)}
+                </div>
+                <Copy className="w-4 h-4 text-muted-foreground shrink-0" />
+              </button>
+            ))}
+          </div>
+        )}
       </div>
-      {isLoading ? (
-        <div className="flex items-center justify-center py-10 text-muted-foreground text-sm gap-2">
-          <RefreshCw className="w-4 h-4 animate-spin" /> Loading…
-        </div>
-      ) : board.length === 0 ? (
-        <div className="text-center py-10 text-muted-foreground text-sm">No traders yet</div>
-      ) : (
-        <div className="divide-y divide-border/30">
-          {board.map((trader: any, i: number) => (
-            <div key={trader.userId} className={`flex items-center px-5 py-3 gap-4 hover:bg-muted/20 transition-colors ${i === 0 ? "bg-yellow-500/5" : ""}`} data-testid={`leaderboard-row-${i}`}>
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm shrink-0 ${
-                i === 0 ? "bg-yellow-500/20 text-yellow-400" :
-                i === 1 ? "bg-gray-500/20 text-gray-300" :
-                i === 2 ? "bg-orange-500/20 text-orange-400" :
-                "bg-muted text-muted-foreground"
-              }`}>
-                {i === 0 ? <Trophy className="w-4 h-4" /> : i + 1}
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="font-semibold text-sm">{trader.username}</p>
-                <p className="text-[11px] text-muted-foreground">{trader.trades} trades · {trader.winRate}% win rate</p>
-              </div>
-              <div className={`font-mono font-bold text-sm ${trader.totalPL >= 0 ? "text-green-500" : "text-destructive"}`}>
-                {trader.totalPL >= 0 ? "+" : ""}${trader.totalPL.toFixed(2)}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
+
+      <AnimatePresence>
+        {selectedTrader && (
+          <CopyStrategyModal
+            trader={selectedTrader}
+            onClose={() => setSelectedTrader(null)}
+            onCopied={() => queryClient.invalidateQueries({ queryKey: ["/api/strategies"] })}
+          />
+        )}
+      </AnimatePresence>
+    </>
   );
 }
 
@@ -243,26 +367,26 @@ export default function Analytics() {
   return (
     <AppLayout>
       <div className="flex-1 overflow-hidden flex flex-col h-full bg-background">
-        <div className="h-16 border-b border-border px-6 py-4 bg-card/40 shrink-0 flex items-center justify-between">
-          <motion.h1 initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="text-xl md:text-2xl font-bold flex items-center gap-3">
-            <BarChart2 className="w-6 h-6 text-primary" />
+        <div className="h-14 md:h-16 border-b border-border px-4 md:px-6 py-3 bg-card/40 shrink-0 flex items-center justify-between">
+          <motion.h1 initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="text-lg md:text-2xl font-bold flex items-center gap-2">
+            <BarChart2 className="w-5 h-5 text-primary" />
             Analytics
           </motion.h1>
           <div className="flex bg-muted/50 rounded-lg p-1">
             {["overview", "backtest", "leaderboard"].map(tab => (
               <button key={tab} data-testid={`tab-${tab}`}
-                className={`px-3 md:px-5 py-1.5 rounded-md text-xs font-semibold transition-all capitalize ${activeTab === tab ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                className={`px-2.5 md:px-5 py-1.5 rounded-md text-[11px] md:text-xs font-semibold transition-all capitalize ${activeTab === tab ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
                 onClick={() => setActiveTab(tab)}
               >{tab}</button>
             ))}
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 md:p-6">
-          <div className="max-w-6xl mx-auto space-y-6 pb-20">
+        <div className="flex-1 overflow-y-auto p-3 md:p-6 pb-24 md:pb-6">
+          <div className="max-w-6xl mx-auto space-y-4 md:space-y-6">
 
             {activeTab === "overview" && (
-              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
+              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4 md:space-y-6">
                 {history.length === 0 ? (
                   <div className="text-center py-20 text-muted-foreground">
                     <BarChart2 className="w-12 h-12 mx-auto mb-3 opacity-20" />
@@ -271,20 +395,18 @@ export default function Analytics() {
                   </div>
                 ) : (
                   <>
-                    {/* Key metrics */}
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
                       <StatCard icon={Percent} label="Win Rate" value={`${metrics?.winRate}%`} color={metrics && metrics.winRate >= 50 ? "text-green-500" : "text-destructive"} sub={`${metrics?.wins}W / ${metrics?.losses}L`} />
                       <StatCard icon={TrendingUp} label="Profit Factor" value={metrics?.profitFactor ?? "—"} color={metrics?.profitFactor && metrics.profitFactor >= 1.5 ? "text-green-500" : "text-orange-400"} sub="Gross win / gross loss" />
                       <StatCard icon={AlertTriangle} label="Max Drawdown" value={`${metrics?.maxDrawdownPct}%`} color={metrics?.maxDrawdownPct && metrics.maxDrawdownPct > 10 ? "text-destructive" : "text-orange-400"} sub="Peak-to-trough" />
                       <StatCard icon={DollarSign} label="Avg Win vs Loss" value={`$${metrics?.avgWin}`} sub={`Avg loss: $${metrics?.avgLoss}`} color="text-primary" />
                     </div>
 
-                    {/* Equity curve */}
-                    <div className="bg-card/40 border border-border rounded-xl p-5">
+                    <div className="bg-card/40 border border-border rounded-xl p-4 md:p-5">
                       <p className="text-sm font-bold mb-4 flex items-center gap-2">
                         <TrendingUp className="w-4 h-4 text-primary" /> Equity Curve
                       </p>
-                      <div className="h-56">
+                      <div className="h-48 md:h-56">
                         <ResponsiveContainer width="100%" height="100%">
                           <LineChart data={equityCurve}>
                             <CartesianGrid strokeDasharray="3 3" stroke="#ffffff08" />
@@ -298,9 +420,8 @@ export default function Analytics() {
                       </div>
                     </div>
 
-                    {/* By symbol */}
-                    <div className="grid md:grid-cols-2 gap-6">
-                      <div className="bg-card/40 border border-border rounded-xl p-5">
+                    <div className="grid md:grid-cols-2 gap-4 md:gap-6">
+                      <div className="bg-card/40 border border-border rounded-xl p-4 md:p-5">
                         <p className="text-sm font-bold mb-4 flex items-center gap-2">
                           <BarChart2 className="w-4 h-4 text-accent" /> P&L by Symbol
                         </p>
@@ -321,7 +442,7 @@ export default function Analytics() {
                         </div>
                       </div>
 
-                      <div className="bg-card/40 border border-border rounded-xl p-5">
+                      <div className="bg-card/40 border border-border rounded-xl p-4 md:p-5">
                         <p className="text-sm font-bold mb-4 flex items-center gap-2">
                           <Award className="w-4 h-4 text-yellow-400" /> Win Rate by Symbol
                         </p>
@@ -342,14 +463,13 @@ export default function Analytics() {
                       </div>
                     </div>
 
-                    {/* Trade history table */}
                     <div className="bg-card/40 border border-border rounded-xl overflow-hidden">
                       <div className="bg-card/60 px-5 py-4 border-b border-border flex items-center gap-2">
                         <Target className="w-4 h-4 text-primary" />
                         <h3 className="font-bold">Recent Trades</h3>
                       </div>
                       <div className="overflow-x-auto">
-                        <table className="w-full text-xs">
+                        <table className="w-full text-xs min-w-[500px]">
                           <thead>
                             <tr className="border-b border-border/50 text-muted-foreground font-mono uppercase tracking-wider text-[10px]">
                               {["Symbol", "Type", "Entry", "Close", "P&L", "Closed"].map(h => (

@@ -324,7 +324,7 @@ export default function Journal() {
                           isWin ? "bg-green-500/10 text-green-400" : isLoss ? "bg-red-500/10 text-red-400" : "bg-muted text-muted-foreground")}>
                           {isOpen ? "OPEN" : isWin ? "WIN" : isLoss ? "LOSS" : "B/E"}
                         </span>
-                        {emotion && <emotion.icon className={cn("w-3.5 h-3.5", emotion.color)} title={emotion.label} />}
+                        {emotion && <span title={emotion.label}><emotion.icon className={cn("w-3.5 h-3.5", emotion.color)} /></span>}
                       </div>
                       <div className="flex items-center gap-3 text-xs text-muted-foreground mt-0.5 flex-wrap">
                         <span>Entry: <span className="text-foreground font-medium">{trade.entryPrice}</span></span>
