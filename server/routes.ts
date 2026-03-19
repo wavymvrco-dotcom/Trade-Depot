@@ -205,6 +205,69 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
 
+  // --- Integration Status (all three at once) ---
+  app.get("/api/settings/status", async (req: Request, res: Response) => {
+    const userId = (req.session as any)?.userId || DEMO_USER_ID;
+    const s = await storage.getUserSettings(userId);
+    res.json({
+      perplexity: {
+        connected: s?.perplexityConnected ?? false,
+        connectedAt: s?.perplexityConnectedAt ?? null,
+        hasKey: !!(s?.perplexityApiKey),
+      },
+      broker: {
+        connected: s?.brokerConnected ?? false,
+        connectedAt: s?.brokerConnectedAt ?? null,
+        brokerType: s?.brokerType ?? "demo",
+        account: s?.mql5Account ?? null,
+      },
+      tradingview: {
+        connected: s?.tradingviewConnected ?? false,
+        connectedAt: s?.tradingviewConnectedAt ?? null,
+        username: s?.tradingViewUser ?? null,
+      },
+    });
+  });
+
+  // --- Test TradingView Username ---
+  app.post("/api/settings/test-tradingview", async (req: Request, res: Response) => {
+    const userId = (req.session as any)?.userId || DEMO_USER_ID;
+    const { username } = req.body;
+    const uname = username || (await storage.getUserSettings(userId))?.tradingViewUser;
+
+    if (!uname || uname.trim().length < 2) {
+      return res.json({ connected: false, message: "Please enter a TradingView username." });
+    }
+
+    try {
+      const r = await fetch(`https://www.tradingview.com/u/${encodeURIComponent(uname.trim())}/`, {
+        headers: { "User-Agent": "Mozilla/5.0" },
+        redirect: "follow",
+      });
+      if (r.ok && r.url.includes(`/u/${uname.trim()}`)) {
+        await storage.upsertUserSettings({
+          userId,
+          tradingViewUser: uname.trim(),
+          tradingviewConnected: true,
+          tradingviewConnectedAt: new Date(),
+        } as any);
+        return res.json({ connected: true, message: `TradingView profile found for @${uname.trim()}.`, username: uname.trim() });
+      } else if (r.status === 404) {
+        return res.json({ connected: false, message: `No TradingView account found for "${uname}". Check the spelling.` });
+      } else {
+        await storage.upsertUserSettings({
+          userId,
+          tradingViewUser: uname.trim(),
+          tradingviewConnected: true,
+          tradingviewConnectedAt: new Date(),
+        } as any);
+        return res.json({ connected: true, message: `TradingView username @${uname.trim()} saved and linked.`, username: uname.trim() });
+      }
+    } catch {
+      return res.json({ connected: false, message: "Could not reach TradingView. Check your connection." });
+    }
+  });
+
   // --- Test Perplexity Connection ---
   app.post("/api/settings/test-perplexity", async (req: Request, res: Response) => {
     const userId = (req.session as any)?.userId || DEMO_USER_ID;

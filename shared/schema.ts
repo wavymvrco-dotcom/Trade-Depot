@@ -103,6 +103,8 @@ export const userSettings = pgTable("user_settings", {
   brokerConnectedAt: timestamp("broker_connected_at"),
   // TradingView
   tradingViewUser: text("tradingview_user"),
+  tradingviewConnected: boolean("tradingview_connected").default(false),
+  tradingviewConnectedAt: timestamp("tradingview_connected_at"),
   // Perplexity AI
   perplexityApiKey: text("perplexity_api_key"),
   perplexityConnected: boolean("perplexity_connected").default(false),

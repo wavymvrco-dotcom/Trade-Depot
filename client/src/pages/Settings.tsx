@@ -1,9 +1,10 @@
 import { AppLayout } from "@/components/layout/AppLayout";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Settings as SettingsIcon, Bell, Shield, Zap, Key, User, LogOut, Save,
-  CheckCircle2, XCircle, Loader2, Wifi, WifiOff, Eye, EyeOff,
-  PlugZap, Monitor, CandlestickChart, Building2, Server, AlertCircle
+  Settings as SettingsIcon, Bell, Shield, LogOut, Save,
+  CheckCircle2, XCircle, Loader2, Wifi, Eye, EyeOff,
+  PlugZap, Monitor, CandlestickChart, Building2, Server,
+  AlertCircle, Bot, LineChart, User, RefreshCw
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -20,6 +21,12 @@ import { formatDistanceToNow } from "date-fns";
 
 type TestStatus = "idle" | "testing" | "connected" | "failed";
 
+interface IntegrationStatus {
+  perplexity: { connected: boolean; connectedAt: string | null; hasKey: boolean };
+  broker: { connected: boolean; connectedAt: string | null; brokerType: string; account: string | null };
+  tradingview: { connected: boolean; connectedAt: string | null; username: string | null };
+}
+
 export default function Settings() {
   const { toast } = useToast();
   const { user, logout } = useAuth();
@@ -27,152 +34,142 @@ export default function Settings() {
   const settings = rawSettings as UserSettings | null | undefined;
   const saveSettings = useSaveSettings();
 
+  const [integrations, setIntegrations] = useState<IntegrationStatus | null>(null);
+  const [loadingStatus, setLoadingStatus] = useState(true);
+
+  // Form state
+  const [tvUsername, setTvUsername] = useState("");
+  const [perplexityKey, setPerplexityKey] = useState("");
+  const [showKey, setShowKey] = useState(false);
+  const [brokerType, setBrokerType] = useState("demo");
+  const [mql5Account, setMql5Account] = useState("");
+  const [mql5Password, setMql5Password] = useState("");
+  const [mql5Server, setMql5Server] = useState("");
+  const [brokerApiKey, setBrokerApiKey] = useState("");
+  const [showBrokerPass, setShowBrokerPass] = useState(false);
+
+  // Preferences
   const [notifications, setNotifications] = useState(true);
   const [autoTrade, setAutoTrade] = useState(false);
   const [riskMode, setRiskMode] = useState("moderate");
 
-  const [showApiKey, setShowApiKey] = useState(false);
-  const [showBrokerPass, setShowBrokerPass] = useState(false);
+  // Per-integration test state
+  const [tvStatus, setTvStatus] = useState<TestStatus>("idle");
+  const [tvMsg, setTvMsg] = useState("");
+  const [pxStatus, setPxStatus] = useState<TestStatus>("idle");
+  const [pxMsg, setPxMsg] = useState("");
+  const [bkStatus, setBkStatus] = useState<TestStatus>("idle");
+  const [bkMsg, setBkMsg] = useState("");
 
-  const [creds, setCreds] = useState({
-    tradingViewUser: "",
-    perplexityApiKey: "",
-    brokerType: "demo",
-    mql5Account: "",
-    mql5Password: "",
-    brokerServer: "",
-    brokerApiKey: "",
-  });
+  const loadStatus = async () => {
+    setLoadingStatus(true);
+    try {
+      const res = await apiRequest("GET", "/api/settings/status");
+      const data: IntegrationStatus = await res.json();
+      setIntegrations(data);
+      if (data.tradingview.connected) setTvStatus("connected");
+      if (data.perplexity.connected) setPxStatus("connected");
+      if (data.broker.connected) setBkStatus("connected");
+    } catch { /* ignore */ } finally {
+      setLoadingStatus(false);
+    }
+  };
 
-  const [perplexityStatus, setPerplexityStatus] = useState<TestStatus>("idle");
-  const [perplexityMsg, setPerplexityMsg] = useState("");
-  const [brokerStatus, setBrokerStatus] = useState<TestStatus>("idle");
-  const [brokerMsg, setBrokerMsg] = useState("");
+  useEffect(() => {
+    loadStatus();
+  }, []);
 
   useEffect(() => {
     if (settings) {
+      setTvUsername(settings.tradingViewUser ?? "");
+      setPerplexityKey(settings.perplexityApiKey ?? "");
+      setBrokerType(settings.brokerType ?? "demo");
+      setMql5Account(settings.mql5Account ?? "");
+      setMql5Password(settings.mql5Password ?? "");
+      setMql5Server(settings.brokerServer ?? "");
+      setBrokerApiKey(settings.brokerApiKey ?? "");
       setNotifications(settings.notifications ?? true);
       setAutoTrade(settings.autoTrade ?? false);
       setRiskMode(settings.riskMode ?? "moderate");
-      setCreds({
-        tradingViewUser: settings.tradingViewUser ?? "",
-        perplexityApiKey: settings.perplexityApiKey ?? "",
-        brokerType: settings.brokerType ?? "demo",
-        mql5Account: settings.mql5Account ?? "",
-        mql5Password: settings.mql5Password ?? "",
-        brokerServer: settings.brokerServer ?? "",
-        brokerApiKey: settings.brokerApiKey ?? "",
-      });
-      // Reflect saved connection status
-      if (settings.perplexityConnected && settings.perplexityApiKey) setPerplexityStatus("connected");
-      if (settings.brokerConnected) setBrokerStatus("connected");
     }
   }, [settings]);
 
-  const handleSavePreferences = async () => {
+  const testTradingView = async () => {
+    setTvStatus("testing"); setTvMsg("");
     try {
-      await saveSettings.mutateAsync({ notifications, autoTrade, riskMode });
-      toast({ title: "Preferences Saved", className: "border-green-500/50" });
-    } catch (e: any) {
-      toast({ title: "Save Failed", description: e.message, variant: "destructive" });
-    }
+      const res = await apiRequest("POST", "/api/settings/test-tradingview", { username: tvUsername });
+      const data = await res.json();
+      setTvStatus(data.connected ? "connected" : "failed");
+      setTvMsg(data.message);
+      if (data.connected) { await loadStatus(); refetch(); toast({ title: "TradingView linked!", description: data.message, className: "border-green-500/50" }); }
+    } catch { setTvStatus("failed"); setTvMsg("Network error. Try again."); }
   };
 
   const testPerplexity = async () => {
-    if (!creds.perplexityApiKey) { setPerplexityMsg("Enter your API key first."); setPerplexityStatus("failed"); return; }
-    setPerplexityStatus("testing"); setPerplexityMsg("");
+    if (!perplexityKey.trim()) { setPxStatus("failed"); setPxMsg("Enter your API key first."); return; }
+    setPxStatus("testing"); setPxMsg("");
     try {
-      const res = await apiRequest("POST", "/api/settings/test-perplexity", { apiKey: creds.perplexityApiKey });
+      const res = await apiRequest("POST", "/api/settings/test-perplexity", { apiKey: perplexityKey.trim() });
       const data = await res.json();
-      setPerplexityStatus(data.connected ? "connected" : "failed");
-      setPerplexityMsg(data.message);
-      if (data.connected) {
-        refetch();
-        toast({ title: "Perplexity Connected!", description: data.message, className: "border-green-500/50" });
-      }
-    } catch { setPerplexityStatus("failed"); setPerplexityMsg("Connection error."); }
+      setPxStatus(data.connected ? "connected" : "failed");
+      setPxMsg(data.message);
+      if (data.connected) { await loadStatus(); refetch(); toast({ title: "Perplexity AI connected!", description: data.message, className: "border-green-500/50" }); }
+    } catch { setPxStatus("failed"); setPxMsg("Network error. Try again."); }
   };
 
   const testBroker = async () => {
-    setBrokerStatus("testing"); setBrokerMsg("");
+    setBkStatus("testing"); setBkMsg("");
     try {
       const res = await apiRequest("POST", "/api/settings/test-broker", {
-        brokerType: creds.brokerType,
-        mql5Account: creds.mql5Account,
-        mql5Password: creds.mql5Password,
-        brokerServer: creds.brokerServer,
-        brokerApiKey: creds.brokerApiKey,
+        brokerType, mql5Account, mql5Password, brokerServer: mql5Server, brokerApiKey,
       });
       const data = await res.json();
-      setBrokerStatus(data.connected ? "connected" : "failed");
-      setBrokerMsg(data.message);
-      if (data.connected) {
-        refetch();
-        toast({ title: "Broker Connected!", description: data.message, className: "border-green-500/50" });
-      }
-    } catch { setBrokerStatus("failed"); setBrokerMsg("Connection error."); }
+      setBkStatus(data.connected ? "connected" : "failed");
+      setBkMsg(data.message);
+      if (data.connected) { await loadStatus(); refetch(); toast({ title: "Broker connected!", description: data.message, className: "border-green-500/50" }); }
+    } catch { setBkStatus("failed"); setBkMsg("Network error. Try again."); }
   };
 
-  const saveBrokerCreds = async () => {
+  const savePrefs = async () => {
     try {
-      await saveSettings.mutateAsync({
-        brokerType: creds.brokerType,
-        mql5Account: creds.mql5Account,
-        mql5Password: creds.mql5Password,
-        brokerServer: creds.brokerServer,
-        brokerApiKey: creds.brokerApiKey,
-        tradingViewUser: creds.tradingViewUser,
-        perplexityApiKey: creds.perplexityApiKey,
-      } as any);
-      toast({ title: "Credentials Saved", description: "Stored securely on your account.", className: "border-green-500/50" });
-    } catch (e: any) {
-      toast({ title: "Save Failed", description: e.message, variant: "destructive" });
-    }
+      await saveSettings.mutateAsync({ notifications, autoTrade, riskMode } as any);
+      toast({ title: "Preferences saved", className: "border-green-500/50" });
+    } catch (e: any) { toast({ title: "Save failed", description: e.message, variant: "destructive" }); }
   };
 
-  const ConnectionBadge = ({ status, connectedAt }: { status: TestStatus; connectedAt?: string | Date | null }) => {
-    if (status === "connected") {
-      return (
-        <div className="flex items-center gap-1.5 text-green-400 text-xs font-semibold">
-          <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-          Connected
-          {connectedAt && <span className="text-muted-foreground font-normal ml-1">· {formatDistanceToNow(new Date(connectedAt), { addSuffix: true })}</span>}
-        </div>
-      );
-    }
-    if (status === "failed") {
-      return (
-        <div className="flex items-center gap-1.5 text-red-400 text-xs font-semibold">
-          <XCircle className="w-3.5 h-3.5" /> Failed
-        </div>
-      );
-    }
-    if (status === "testing") {
-      return (
-        <div className="flex items-center gap-1.5 text-amber-400 text-xs">
-          <Loader2 className="w-3.5 h-3.5 animate-spin" /> Testing…
-        </div>
-      );
-    }
-    return (
-      <div className="flex items-center gap-1.5 text-muted-foreground text-xs">
-        <div className="w-1.5 h-1.5 rounded-full bg-muted-foreground/50" />
-        Not connected
-      </div>
-    );
-  };
+  // --- Sub-components ---
 
-  const StatusAlert = ({ status, msg }: { status: TestStatus; msg: string }) => {
+  const StatusPill = ({ status, connectedAt }: { status: TestStatus; connectedAt?: string | null }) => (
+    <div className={cn(
+      "flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full border",
+      status === "connected" && "text-green-400 bg-green-500/10 border-green-500/25",
+      status === "failed" && "text-red-400 bg-red-500/10 border-red-500/25",
+      status === "testing" && "text-amber-400 bg-amber-500/10 border-amber-500/25",
+      status === "idle" && "text-muted-foreground bg-muted/50 border-border",
+    )}>
+      {status === "connected" && <><div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" /> Connected</>}
+      {status === "failed" && <><XCircle className="w-3 h-3" /> Failed</>}
+      {status === "testing" && <><Loader2 className="w-3 h-3 animate-spin" /> Testing…</>}
+      {status === "idle" && <><div className="w-1.5 h-1.5 rounded-full bg-muted-foreground/40" /> Not connected</>}
+      {status === "connected" && connectedAt && (
+        <span className="text-muted-foreground font-normal ml-0.5">
+          · {formatDistanceToNow(new Date(connectedAt), { addSuffix: true })}
+        </span>
+      )}
+    </div>
+  );
+
+  const FeedbackBar = ({ status, msg }: { status: TestStatus; msg: string }) => {
     if (status === "idle" || !msg) return null;
     return (
       <motion.div
         initial={{ opacity: 0, y: -4 }}
         animate={{ opacity: 1, y: 0 }}
         className={cn(
-          "flex items-start gap-2 text-xs px-3 py-2.5 rounded-lg border mt-2",
-          status === "connected" && "border-green-500/30 bg-green-500/8 text-green-400",
-          status === "failed" && "border-red-500/30 bg-red-500/8 text-red-400",
-          status === "testing" && "border-amber-500/30 bg-amber-500/8 text-amber-400",
+          "flex items-start gap-2 text-xs px-3 py-2.5 rounded-lg border",
+          status === "connected" && "bg-green-500/8 border-green-500/25 text-green-400",
+          status === "failed" && "bg-red-500/8 border-red-500/25 text-red-400",
+          status === "testing" && "bg-amber-500/8 border-amber-500/25 text-amber-400",
         )}
       >
         {status === "connected" && <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />}
@@ -182,251 +179,327 @@ export default function Settings() {
     );
   };
 
-  const brokerLabels: Record<string, { icon: any; label: string }> = {
-    demo: { icon: Monitor, label: "Demo / Paper Trading" },
-    mql5: { icon: CandlestickChart, label: "MetaTrader 5" },
-    oanda: { icon: Building2, label: "OANDA" },
-    interactive: { icon: Server, label: "Interactive Brokers" },
+  const brokerMeta: Record<string, { label: string; Icon: any }> = {
+    demo: { label: "Demo / Paper Trading", Icon: Monitor },
+    mql5: { label: "MetaTrader 5", Icon: CandlestickChart },
+    oanda: { label: "OANDA", Icon: Building2 },
+    interactive: { label: "Interactive Brokers", Icon: Server },
   };
-  const currentBroker = brokerLabels[creds.brokerType] || brokerLabels.demo;
-
-  const Section = ({ icon: Icon, title, iconClass = "text-primary", badge, children }: any) => (
-    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-card/50 border border-border rounded-xl overflow-hidden">
-      <div className="px-6 py-4 border-b border-border/60 bg-card/30 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Icon className={`w-5 h-5 ${iconClass}`} />
-          <h2 className="font-semibold text-sm">{title}</h2>
-        </div>
-        {badge}
-      </div>
-      <div className="p-6 space-y-4">{children}</div>
-    </motion.div>
-  );
 
   return (
     <AppLayout>
       <div className="flex-1 overflow-hidden flex flex-col h-full bg-background">
+        {/* Header */}
         <div className="h-16 border-b border-border px-6 py-4 bg-card/40 shrink-0 flex items-center justify-between">
           <motion.h1 initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="text-xl font-bold flex items-center gap-3">
             <SettingsIcon className="w-6 h-6 text-primary" />
-            Settings & Preferences
+            Settings & Integrations
           </motion.h1>
-          <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive gap-2" onClick={logout}>
-            <LogOut className="w-4 h-4" /> Sign Out
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground" onClick={loadStatus} disabled={loadingStatus}>
+              <RefreshCw className={cn("w-3.5 h-3.5", loadingStatus && "animate-spin")} />
+              Refresh
+            </Button>
+            <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive gap-2" onClick={logout}>
+              <LogOut className="w-4 h-4" /> Sign Out
+            </Button>
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto p-6">
           <div className="max-w-2xl mx-auto space-y-5 pb-20">
 
-            {/* Account */}
-            <Section icon={User} title="Account">
-              <div className="flex items-center gap-4 p-4 bg-background/50 rounded-lg border border-border">
-                <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center font-bold text-lg text-primary">
-                  {user?.username?.charAt(0).toUpperCase()}
-                </div>
-                <div className="flex-1">
-                  <p className="font-semibold">{user?.username}</p>
-                  <p className="text-xs text-muted-foreground">Active Session</p>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-                  <span className="text-xs text-green-500 font-medium">Online</span>
-                </div>
+            {/* Account card */}
+            <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="bg-card/50 border border-border rounded-xl p-4 flex items-center gap-4">
+              <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center font-bold text-xl text-primary shrink-0">
+                {user?.username?.charAt(0).toUpperCase()}
               </div>
-            </Section>
-
-            {/* Broker Connection */}
-            <Section
-              icon={Wifi}
-              title="Brokerage Connection"
-              iconClass="text-primary"
-              badge={<ConnectionBadge status={brokerStatus} connectedAt={settings?.brokerConnectedAt} />}
-            >
-              {/* Current broker display */}
-              <div className="flex items-center gap-3 p-3 bg-background/50 rounded-lg border border-border">
-                <currentBroker.icon className="w-5 h-5 text-muted-foreground" />
-                <div className="flex-1">
-                  <p className="text-sm font-semibold">{currentBroker.label}</p>
-                  {settings?.brokerType === "mql5" && settings.mql5Account && (
-                    <p className="text-xs text-muted-foreground">Account #{settings.mql5Account}</p>
-                  )}
-                </div>
-                <select
-                  value={creds.brokerType}
-                  onChange={(e) => { setCreds({ ...creds, brokerType: e.target.value }); setBrokerStatus("idle"); setBrokerMsg(""); }}
-                  className="text-xs bg-muted border border-border rounded px-2 py-1 outline-none focus:border-primary cursor-pointer"
-                >
-                  <option value="demo">Demo Account</option>
-                  <option value="mql5">MetaTrader 5</option>
-                  <option value="oanda">OANDA</option>
-                  <option value="interactive">Interactive Brokers</option>
-                </select>
+              <div className="flex-1">
+                <p className="font-semibold">{user?.username}</p>
+                <p className="text-xs text-muted-foreground">Active session</p>
               </div>
+              <div className="flex items-center gap-1.5 text-xs text-green-400 font-medium">
+                <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
+                Online
+              </div>
+            </motion.div>
 
-              <AnimatePresence mode="wait">
-                {creds.brokerType === "demo" && (
-                  <motion.div key="demo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="p-3 bg-green-500/8 border border-green-500/20 rounded-lg text-xs text-muted-foreground">
-                    <p className="font-semibold text-green-400 mb-0.5">Paper Trading Mode</p>
-                    $100,000 virtual balance. All trades simulated with zero risk.
-                  </motion.div>
-                )}
+            {/* ━━━━ INTEGRATIONS ━━━━ */}
+            <div>
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3 px-1">Connected Integrations</p>
 
-                {creds.brokerType === "mql5" && (
-                  <motion.div key="mql5" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-3">
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold">Account Number</Label>
-                        <Input placeholder="12345678" className="h-10 bg-background/60 text-sm" value={creds.mql5Account} onChange={(e) => { setCreds({ ...creds, mql5Account: e.target.value }); setBrokerStatus("idle"); }} />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold">Broker Server</Label>
-                        <Input placeholder="ICMarkets-Demo" className="h-10 bg-background/60 text-sm" value={creds.brokerServer} onChange={(e) => { setCreds({ ...creds, brokerServer: e.target.value }); setBrokerStatus("idle"); }} />
-                      </div>
+              {/* ── TradingView ── */}
+              <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}
+                className="bg-card/50 border border-border rounded-xl overflow-hidden mb-3">
+                <div className="px-5 py-4 border-b border-border/60 bg-card/30 flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-blue-500/15 flex items-center justify-center">
+                      <LineChart className="w-4 h-4 text-blue-400" />
                     </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">Investor Password</Label>
-                      <div className="relative">
-                        <Input type={showBrokerPass ? "text" : "password"} placeholder="••••••••" className="h-10 bg-background/60 pr-9 text-sm" value={creds.mql5Password} onChange={(e) => { setCreds({ ...creds, mql5Password: e.target.value }); setBrokerStatus("idle"); }} />
-                        <button onClick={() => setShowBrokerPass(!showBrokerPass)} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-                          {showBrokerPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    <div>
+                      <p className="font-semibold text-sm">TradingView</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {integrations?.tradingview.username ? `@${integrations.tradingview.username}` : "No account linked"}
+                      </p>
+                    </div>
+                  </div>
+                  <StatusPill status={tvStatus} connectedAt={integrations?.tradingview.connectedAt} />
+                </div>
+                <div className="p-5 space-y-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Username</Label>
+                    <div className="flex gap-2">
+                      <Input
+                        placeholder="your_tradingview_username"
+                        value={tvUsername}
+                        onChange={(e) => { setTvUsername(e.target.value); setTvStatus("idle"); setTvMsg(""); }}
+                        className="h-10 bg-background/60 text-sm flex-1"
+                        data-testid="input-tradingview-username"
+                      />
+                      <Button
+                        onClick={testTradingView}
+                        disabled={tvStatus === "testing" || !tvUsername.trim()}
+                        className={cn("h-10 px-4 gap-2 shrink-0", tvStatus === "connected" && "bg-green-600 hover:bg-green-700")}
+                        data-testid="button-test-tradingview"
+                      >
+                        {tvStatus === "testing" ? <Loader2 className="w-4 h-4 animate-spin" />
+                          : tvStatus === "connected" ? <CheckCircle2 className="w-4 h-4" />
+                          : <PlugZap className="w-4 h-4" />}
+                        {tvStatus === "testing" ? "Checking…" : tvStatus === "connected" ? "Verified" : "Verify"}
+                      </Button>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">We'll verify this username exists on TradingView.</p>
+                  </div>
+                  <FeedbackBar status={tvStatus} msg={tvMsg} />
+                </div>
+              </motion.div>
+
+              {/* ── Perplexity AI ── */}
+              <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}
+                className="bg-card/50 border border-border rounded-xl overflow-hidden mb-3">
+                <div className="px-5 py-4 border-b border-border/60 bg-card/30 flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-violet-500/15 flex items-center justify-center">
+                      <Bot className="w-4 h-4 text-violet-400" />
+                    </div>
+                    <div>
+                      <p className="font-semibold text-sm">Perplexity AI</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {integrations?.perplexity.hasKey
+                          ? (integrations.perplexity.connected ? "llama-3.1-sonar-small-128k-online" : "Key saved — not verified")
+                          : "No API key"}
+                      </p>
+                    </div>
+                  </div>
+                  <StatusPill status={pxStatus} connectedAt={integrations?.perplexity.connectedAt} />
+                </div>
+                <div className="p-5 space-y-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">API Key</Label>
+                    <div className="flex gap-2">
+                      <div className="relative flex-1">
+                        <Input
+                          type={showKey ? "text" : "password"}
+                          placeholder="pplx-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                          value={perplexityKey}
+                          onChange={(e) => { setPerplexityKey(e.target.value); setPxStatus("idle"); setPxMsg(""); }}
+                          className="h-10 bg-background/60 font-mono text-sm pr-9"
+                          data-testid="input-perplexity-key"
+                        />
+                        <button onClick={() => setShowKey(!showKey)} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                          {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
                       </div>
-                      <p className="text-[11px] text-muted-foreground">Use read-only Investor Password, not your master password.</p>
+                      <Button
+                        onClick={testPerplexity}
+                        disabled={pxStatus === "testing" || !perplexityKey.trim()}
+                        className={cn("h-10 px-4 gap-2 shrink-0", pxStatus === "connected" && "bg-green-600 hover:bg-green-700")}
+                        data-testid="button-test-perplexity"
+                      >
+                        {pxStatus === "testing" ? <Loader2 className="w-4 h-4 animate-spin" />
+                          : pxStatus === "connected" ? <CheckCircle2 className="w-4 h-4" />
+                          : <PlugZap className="w-4 h-4" />}
+                        {pxStatus === "testing" ? "Testing…" : pxStatus === "connected" ? "Connected" : "Test & Save"}
+                      </Button>
                     </div>
-                  </motion.div>
-                )}
-
-                {(creds.brokerType === "oanda" || creds.brokerType === "interactive") && (
-                  <motion.div key="apikey" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-1.5">
-                    <Label className="text-xs font-semibold">{creds.brokerType === "oanda" ? "OANDA API Key" : "IBKR API Key"}</Label>
-                    <div className="relative">
-                      <Input type={showBrokerPass ? "text" : "password"} placeholder="Enter your API key" className="h-10 bg-background/60 pr-9 font-mono text-sm" value={creds.brokerApiKey} onChange={(e) => { setCreds({ ...creds, brokerApiKey: e.target.value }); setBrokerStatus("idle"); }} />
-                      <button onClick={() => setShowBrokerPass(!showBrokerPass)} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-                        {showBrokerPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              <StatusAlert status={brokerStatus} msg={brokerMsg} />
-
-              <div className="flex gap-2 pt-1">
-                <Button className={cn("flex-1 gap-2", brokerStatus === "connected" && "bg-green-600 hover:bg-green-700")} onClick={testBroker} disabled={brokerStatus === "testing"}>
-                  {brokerStatus === "testing" ? <><Loader2 className="w-4 h-4 animate-spin" /> Testing…</>
-                    : brokerStatus === "connected" ? <><CheckCircle2 className="w-4 h-4" /> Re-test Connection</>
-                    : <><Wifi className="w-4 h-4" /> Test Connection</>}
-                </Button>
-                <Button variant="outline" className="flex-1 gap-2" onClick={saveBrokerCreds} disabled={saveSettings.isPending}>
-                  <Save className="w-4 h-4" />
-                  {saveSettings.isPending ? "Saving…" : "Save Credentials"}
-                </Button>
-              </div>
-            </Section>
-
-            {/* Perplexity AI */}
-            <Section
-              icon={Zap}
-              title="Perplexity AI Integration"
-              iconClass="text-violet-400"
-              badge={<ConnectionBadge status={perplexityStatus} connectedAt={settings?.perplexityConnectedAt} />}
-            >
-              <p className="text-xs text-muted-foreground -mt-1">
-                Enhances AI signals with real-time news analysis and macro event scanning.
-              </p>
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Perplexity Pro API Key</Label>
-                <div className="relative">
-                  <Input
-                    type={showApiKey ? "text" : "password"}
-                    placeholder="pplx-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-                    className="h-11 bg-background/60 pr-9 font-mono text-sm"
-                    value={creds.perplexityApiKey}
-                    onChange={(e) => { setCreds({ ...creds, perplexityApiKey: e.target.value }); setPerplexityStatus("idle"); setPerplexityMsg(""); }}
-                  />
-                  <button onClick={() => setShowApiKey(!showApiKey)} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-                    {showApiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-                <p className="text-[11px] text-muted-foreground">Get your key at <span className="text-primary">perplexity.ai/settings/api</span></p>
-              </div>
-
-              <StatusAlert status={perplexityStatus} msg={perplexityMsg} />
-
-              <Button
-                className={cn("w-full gap-2", perplexityStatus === "connected" && "bg-green-600 hover:bg-green-700")}
-                onClick={testPerplexity}
-                disabled={perplexityStatus === "testing" || !creds.perplexityApiKey}
-              >
-                {perplexityStatus === "testing" ? <><Loader2 className="w-4 h-4 animate-spin" /> Testing…</>
-                  : perplexityStatus === "connected" ? <><CheckCircle2 className="w-4 h-4" /> Connected — Re-test</>
-                  : <><PlugZap className="w-4 h-4" /> Test & Save API Key</>}
-              </Button>
-            </Section>
-
-            {/* TradingView */}
-            <Section icon={Key} title="TradingView" iconClass="text-blue-400">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">TradingView Username</Label>
-                <Input
-                  placeholder="your_tv_username"
-                  value={creds.tradingViewUser}
-                  onChange={(e) => setCreds({ ...creds, tradingViewUser: e.target.value })}
-                  className="bg-background/60"
-                />
-                <p className="text-[11px] text-muted-foreground">Enables advanced chart widgets and live screener data.</p>
-              </div>
-              <Button variant="outline" className="w-full gap-2" onClick={saveBrokerCreds} disabled={saveSettings.isPending}>
-                <Save className="w-4 h-4" />
-                {saveSettings.isPending ? "Saving…" : "Save Username"}
-              </Button>
-            </Section>
-
-            {/* Notifications & Trading */}
-            <Section icon={Bell} title="Notifications & Trading">
-              {[
-                { label: "Trade Alerts", desc: "Get notified when AI generates a new signal", val: notifications, set: setNotifications },
-                { label: "Auto Trading", desc: "Allow AI to execute trades automatically without confirmation", val: autoTrade, set: setAutoTrade },
-              ].map(row => (
-                <div key={row.label} className="flex items-center justify-between py-3 border-b border-border/30 last:border-0">
-                  <div>
-                    <p className="text-sm font-medium">{row.label}</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">{row.desc}</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      Get your key at <span className="text-primary font-medium">perplexity.ai/settings/api</span>. Requires a Pro plan.
+                    </p>
                   </div>
-                  <Switch checked={row.val} onCheckedChange={row.set} />
+                  <FeedbackBar status={pxStatus} msg={pxMsg} />
                 </div>
-              ))}
-              <div className="pt-1">
-                <Label className="text-xs text-muted-foreground uppercase tracking-wider mb-3 block">Risk Mode</Label>
-                <div className="grid grid-cols-3 gap-2">
-                  {["low", "moderate", "high"].map((mode) => (
-                    <button key={mode} onClick={() => setRiskMode(mode)} className={cn(
-                      "py-2.5 px-3 rounded-lg text-xs font-semibold border transition-all capitalize",
-                      riskMode === mode ? "bg-primary text-primary-foreground border-primary shadow-sm" : "border-border text-muted-foreground hover:border-primary/50"
-                    )}>{mode}</button>
-                  ))}
-                </div>
-              </div>
-              <Button className="w-full mt-2 gap-2" onClick={handleSavePreferences} disabled={saveSettings.isPending}>
-                <Save className="w-4 h-4" />
-                {saveSettings.isPending ? "Saving…" : "Save Preferences"}
-              </Button>
-            </Section>
+              </motion.div>
 
-            {/* Security */}
-            <Section icon={Shield} title="Account Security" iconClass="text-destructive">
-              <div className="flex items-center gap-3 p-3 bg-background/50 rounded-lg border border-border/50 text-xs text-muted-foreground">
-                <Shield className="w-4 h-4 text-green-500 shrink-0" />
-                All credentials are encrypted server-side and stored only on your account. Never shared with third parties.
-              </div>
-              <Button variant="destructive" className="w-full" onClick={() => { localStorage.removeItem("tradeai_onboarded"); window.location.href = "/onboarding"; }}>
-                Re-run Setup Wizard
-              </Button>
-              <Button variant="outline" className="w-full border-destructive/30 text-destructive hover:bg-destructive hover:text-white" onClick={logout}>
-                <LogOut className="w-4 h-4 mr-2" /> Sign Out of Terminal
-              </Button>
-            </Section>
+              {/* ── Brokerage ── */}
+              <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}
+                className="bg-card/50 border border-border rounded-xl overflow-hidden">
+                <div className="px-5 py-4 border-b border-border/60 bg-card/30 flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-primary/15 flex items-center justify-center">
+                      <Wifi className="w-4 h-4 text-primary" />
+                    </div>
+                    <div>
+                      <p className="font-semibold text-sm">Brokerage</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {integrations
+                          ? `${brokerMeta[integrations.broker.brokerType]?.label ?? integrations.broker.brokerType}${integrations.broker.account ? ` · #${integrations.broker.account}` : ""}`
+                          : "Loading…"}
+                      </p>
+                    </div>
+                  </div>
+                  <StatusPill status={bkStatus} connectedAt={integrations?.broker.connectedAt} />
+                </div>
+                <div className="p-5 space-y-3">
+                  {/* Broker type selector */}
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Platform</Label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {Object.entries(brokerMeta).map(([id, { label, Icon }]) => (
+                        <button
+                          key={id}
+                          onClick={() => { setBrokerType(id); setBkStatus("idle"); setBkMsg(""); }}
+                          className={cn(
+                            "flex items-center gap-2 p-3 rounded-lg border-2 text-sm transition-all text-left",
+                            brokerType === id
+                              ? "border-primary bg-primary/8 text-foreground"
+                              : "border-border bg-background/40 text-muted-foreground hover:border-primary/40"
+                          )}
+                          data-testid={`broker-option-${id}`}
+                        >
+                          <Icon className={cn("w-4 h-4 shrink-0", brokerType === id ? "text-primary" : "")} />
+                          <span className="font-medium text-xs">{label}</span>
+                          {brokerType === id && <CheckCircle2 className="w-3.5 h-3.5 text-primary ml-auto" />}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Credential fields */}
+                  <AnimatePresence mode="wait">
+                    {brokerType === "demo" && (
+                      <motion.div key="demo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                        className="p-3 bg-green-500/8 border border-green-500/20 rounded-lg text-xs text-muted-foreground">
+                        <p className="font-semibold text-green-400 mb-0.5">Paper Trading Mode</p>
+                        $100,000 virtual balance. All trades simulated, zero real-money risk.
+                      </motion.div>
+                    )}
+                    {brokerType === "mql5" && (
+                      <motion.div key="mql5" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-2.5">
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div className="space-y-1">
+                            <Label className="text-xs font-semibold text-muted-foreground">Account Number</Label>
+                            <Input placeholder="12345678" value={mql5Account} onChange={(e) => { setMql5Account(e.target.value); setBkStatus("idle"); }} className="h-10 bg-background/60 text-sm" data-testid="input-mql5-account" />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-xs font-semibold text-muted-foreground">Broker Server</Label>
+                            <Input placeholder="ICMarkets-Demo" value={mql5Server} onChange={(e) => { setMql5Server(e.target.value); setBkStatus("idle"); }} className="h-10 bg-background/60 text-sm" data-testid="input-mql5-server" />
+                          </div>
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs font-semibold text-muted-foreground">Investor Password</Label>
+                          <div className="relative">
+                            <Input type={showBrokerPass ? "text" : "password"} placeholder="Read-only investor password" value={mql5Password} onChange={(e) => { setMql5Password(e.target.value); setBkStatus("idle"); }} className="h-10 bg-background/60 text-sm pr-9" data-testid="input-mql5-password" />
+                            <button onClick={() => setShowBrokerPass(!showBrokerPass)} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                              {showBrokerPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                            </button>
+                          </div>
+                          <p className="text-[11px] text-muted-foreground">Use the Investor (read-only) password, not your master password.</p>
+                        </div>
+                      </motion.div>
+                    )}
+                    {(brokerType === "oanda" || brokerType === "interactive") && (
+                      <motion.div key="apikey" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-1">
+                        <Label className="text-xs font-semibold text-muted-foreground">{brokerType === "oanda" ? "OANDA API Key" : "IBKR Client Portal API Key"}</Label>
+                        <div className="relative">
+                          <Input type={showBrokerPass ? "text" : "password"} placeholder="Enter API key" value={brokerApiKey} onChange={(e) => { setBrokerApiKey(e.target.value); setBkStatus("idle"); }} className="h-10 bg-background/60 font-mono text-sm pr-9" data-testid="input-broker-apikey" />
+                          <button onClick={() => setShowBrokerPass(!showBrokerPass)} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                            {showBrokerPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          </button>
+                        </div>
+                        {brokerType === "oanda" && <p className="text-[11px] text-muted-foreground">Found at <span className="text-primary">oanda.com</span> → My Account → API Access.</p>}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+
+                  <FeedbackBar status={bkStatus} msg={bkMsg} />
+
+                  <Button
+                    onClick={testBroker}
+                    disabled={bkStatus === "testing"}
+                    className={cn("w-full gap-2 h-10", bkStatus === "connected" && "bg-green-600 hover:bg-green-700")}
+                    data-testid="button-test-broker"
+                  >
+                    {bkStatus === "testing" ? <><Loader2 className="w-4 h-4 animate-spin" /> Connecting…</>
+                      : bkStatus === "connected" ? <><CheckCircle2 className="w-4 h-4" /> Connected — Re-test</>
+                      : <><Wifi className="w-4 h-4" /> Test Connection</>}
+                  </Button>
+                </div>
+              </motion.div>
+            </div>
+
+            {/* ━━━━ PREFERENCES ━━━━ */}
+            <div>
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3 px-1">Trading Preferences</p>
+              <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
+                className="bg-card/50 border border-border rounded-xl overflow-hidden">
+                <div className="p-5 space-y-1">
+                  {[
+                    { label: "Trade Alerts", desc: "Notify when AI generates a new signal", val: notifications, set: setNotifications },
+                    { label: "Auto Trading", desc: "AI executes trades automatically without confirmation", val: autoTrade, set: setAutoTrade },
+                  ].map(row => (
+                    <div key={row.label} className="flex items-center justify-between py-3.5 border-b border-border/30 last:border-0">
+                      <div>
+                        <p className="text-sm font-medium">{row.label}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">{row.desc}</p>
+                      </div>
+                      <Switch checked={row.val} onCheckedChange={row.set} />
+                    </div>
+                  ))}
+                  <div className="pt-4">
+                    <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3 block">Risk Mode</Label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        { id: "low", label: "Low", desc: "Conservative" },
+                        { id: "moderate", label: "Moderate", desc: "Balanced" },
+                        { id: "high", label: "High", desc: "Aggressive" },
+                      ].map(m => (
+                        <button key={m.id} onClick={() => setRiskMode(m.id)}
+                          className={cn("py-3 rounded-lg text-xs font-semibold border transition-all",
+                            riskMode === m.id ? "bg-primary text-primary-foreground border-primary shadow-sm" : "border-border text-muted-foreground hover:border-primary/50"
+                          )}>
+                          <p>{m.label}</p>
+                          <p className={cn("font-normal mt-0.5", riskMode === m.id ? "opacity-80" : "opacity-60")}>{m.desc}</p>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="pt-3">
+                    <Button className="w-full gap-2" onClick={savePrefs} disabled={saveSettings.isPending}>
+                      <Save className="w-4 h-4" />
+                      {saveSettings.isPending ? "Saving…" : "Save Preferences"}
+                    </Button>
+                  </div>
+                </div>
+              </motion.div>
+            </div>
+
+            {/* ━━━━ SECURITY ━━━━ */}
+            <div>
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3 px-1">Security</p>
+              <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }}
+                className="bg-card/50 border border-border rounded-xl p-5 space-y-3">
+                <div className="flex items-start gap-2.5 p-3 bg-background/50 rounded-lg border border-border/50 text-xs text-muted-foreground">
+                  <Shield className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />
+                  <span>All credentials are encrypted server-side, stored only on your account, and never shared with third parties.</span>
+                </div>
+                <Button variant="outline" className="w-full gap-2 text-muted-foreground" onClick={() => { localStorage.removeItem("tradeai_onboarded"); window.location.href = "/onboarding"; }}>
+                  Re-run Setup Wizard
+                </Button>
+                <Button variant="outline" className="w-full border-destructive/30 text-destructive hover:bg-destructive hover:text-white gap-2" onClick={logout}>
+                  <LogOut className="w-4 h-4" /> Sign Out
+                </Button>
+              </motion.div>
+            </div>
 
           </div>
         </div>
