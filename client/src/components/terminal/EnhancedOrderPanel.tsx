@@ -44,24 +44,24 @@ const EnhancedOrderPanelContent = memo(function EnhancedOrderPanel() {
 
   return (
     <>
-      <div className="h-full overflow-y-auto flex flex-col p-4 md:p-6 space-y-4 md:space-y-6">
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-1">
-          <h2 className="font-bold text-lg">Order Execution</h2>
-          <div className="flex justify-between items-center text-xs text-muted-foreground">
-            <span>Balance: <span className="text-foreground font-mono">$10,450.20</span></span>
-            <span>Equity: <span className="text-foreground font-mono">$10,432.50</span></span>
+      <div className="h-full overflow-y-auto flex flex-col p-4 md:p-5 space-y-4 md:space-y-5 max-h-[100dvh]">
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-1 pb-2 border-b border-border/50">
+          <h2 className="font-bold text-sm uppercase tracking-wider text-muted-foreground">Order Execution</h2>
+          <div className="flex justify-between items-center text-xs pt-1">
+            <span className="text-muted-foreground">Balance: <span className="text-foreground font-mono font-medium">$10,450.20</span></span>
+            <span className="text-muted-foreground">Equity: <span className="text-foreground font-mono font-medium">$10,432.50</span></span>
           </div>
         </motion.div>
 
         <Tabs defaultValue="market" className="w-full">
-          <TabsList className="w-full grid grid-cols-3 bg-muted/50">
-            <TabsTrigger value="market">Market</TabsTrigger>
-            <TabsTrigger value="pending">Pending</TabsTrigger>
-            <TabsTrigger value="risk">Risk</TabsTrigger>
+          <TabsList className="w-full grid grid-cols-3 bg-muted/40 p-1 rounded-lg h-9">
+            <TabsTrigger value="market" className="text-xs data-[state=active]:bg-background data-[state=active]:shadow-sm">Market</TabsTrigger>
+            <TabsTrigger value="pending" className="text-xs data-[state=active]:bg-background data-[state=active]:shadow-sm">Pending</TabsTrigger>
+            <TabsTrigger value="risk" className="text-xs data-[state=active]:bg-background data-[state=active]:shadow-sm">Risk</TabsTrigger>
           </TabsList>
           
-          <TabsContent value="market" className="space-y-6 mt-4">
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
+          <TabsContent value="market" className="space-y-5 mt-4">
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-3 bg-muted/20 p-3 rounded-lg border border-border/50">
               <Label className="text-xs uppercase text-muted-foreground">Volume (Lots)</Label>
               <div className="flex items-center gap-2">
                 <Button variant="outline" size="icon" className="h-8 w-8 hover:bg-primary/20" onClick={handleLotDecrease}>
@@ -87,36 +87,36 @@ const EnhancedOrderPanelContent = memo(function EnhancedOrderPanel() {
               />
             </motion.div>
 
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 }} className="grid grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <Label className="text-xs text-muted-foreground">Stop Loss</Label>
-                <Input className="h-8 font-mono bg-background border-destructive/30 text-destructive" placeholder="0.00000" value={slPrice} onChange={handleSlPriceChange} />
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 }} className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">Stop Loss</Label>
+                <Input className="h-8 font-mono text-xs bg-background/50 border-destructive/20 focus-visible:border-destructive/50 text-destructive text-center" placeholder="0.00000" value={slPrice} onChange={handleSlPriceChange} />
               </div>
-              <div className="space-y-1">
-                <Label className="text-xs text-muted-foreground">Take Profit</Label>
-                <Input className="h-8 font-mono bg-background border-green-500/30 text-green-500" placeholder="0.00000" value={tpPrice} onChange={handleTpPriceChange} />
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">Take Profit</Label>
+                <Input className="h-8 font-mono text-xs bg-background/50 border-green-500/20 focus-visible:border-green-500/50 text-green-500 text-center" placeholder="0.00000" value={tpPrice} onChange={handleTpPriceChange} />
               </div>
             </motion.div>
 
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }} className="bg-muted/40 p-2 rounded text-xs space-y-1">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Risk/Reward:</span>
-                <span className="font-mono font-bold text-accent">1:{riskCalcs.riskReward}</span>
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }} className="bg-background/40 p-2.5 rounded border border-border/50 text-xs space-y-1.5">
+              <div className="flex justify-between items-center">
+                <span className="text-muted-foreground text-[10px] uppercase">Risk/Reward</span>
+                <span className="font-mono font-semibold text-accent">1:{riskCalcs.riskReward}</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">S/L Pips:</span>
+              <div className="flex justify-between items-center">
+                <span className="text-muted-foreground text-[10px] uppercase">S/L Pips</span>
                 <span className="font-mono text-destructive">{riskCalcs.slPips.toFixed(1)}</span>
               </div>
             </motion.div>
 
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }} className="grid grid-cols-2 gap-4 pt-3">
-              <Button className="bg-destructive hover:bg-destructive/90 text-destructive-foreground h-12 flex flex-col items-center justify-center gap-0 transition-all hover:shadow-lg hover:shadow-destructive/20">
-                <span className="font-bold text-sm">SELL</span>
-                <span className="text-xs font-mono opacity-80">1.08410</span>
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }} className="grid grid-cols-2 gap-3 pt-1">
+              <Button className="bg-red-500/10 border border-red-500/30 hover:bg-red-500 hover:text-white text-red-500 h-14 flex flex-col items-center justify-center gap-0.5 transition-all shadow-none">
+                <span className="font-bold text-sm tracking-widest">SELL</span>
+                <span className="text-[10px] font-mono opacity-90">1.08410</span>
               </Button>
-              <Button className="bg-green-600 hover:bg-green-700 text-white h-12 flex flex-col items-center justify-center gap-0 transition-all hover:shadow-lg hover:shadow-green-500/20">
-                <span className="font-bold text-sm">BUY</span>
-                <span className="text-xs font-mono opacity-80">1.08520</span>
+              <Button className="bg-green-500/10 border border-green-500/30 hover:bg-green-500 hover:text-white text-green-500 h-14 flex flex-col items-center justify-center gap-0.5 transition-all shadow-none">
+                <span className="font-bold text-sm tracking-widest">BUY</span>
+                <span className="text-[10px] font-mono opacity-90">1.08520</span>
               </Button>
             </motion.div>
           </TabsContent>
@@ -154,7 +154,7 @@ const EnhancedOrderPanelContent = memo(function EnhancedOrderPanel() {
           </TabsContent>
         </Tabs>
 
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }} className="mt-auto border-t border-border pt-6 space-y-3">
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }} className="mt-auto border-t border-border pt-4 space-y-3 pb-4">
           <Button 
             variant="outline" 
             className="w-full h-9 text-xs gap-2 border-accent/50 hover:bg-accent/10"
@@ -163,14 +163,6 @@ const EnhancedOrderPanelContent = memo(function EnhancedOrderPanel() {
             <Calculator className="w-4 h-4" />
             Risk Calculator
           </Button>
-          <div className="h-px bg-border"></div>
-          <h3 className="text-xs font-semibold text-muted-foreground">Quick Execution</h3>
-          <div className="flex items-center gap-2">
-            <div className="flex-1 bg-muted/30 p-2 rounded border border-border border-dashed text-center">
-               <span className="text-xs text-muted-foreground">AI Auto-Trading</span>
-               <div className="text-green-500 font-bold text-sm animate-pulse-soft">● ACTIVE</div>
-            </div>
-          </div>
         </motion.div>
       </div>
 

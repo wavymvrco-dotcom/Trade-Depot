@@ -1,6 +1,6 @@
 import { AppLayout } from "@/components/layout/AppLayout";
 import { motion } from "framer-motion";
-import { Target, Search, ChevronRight, Zap, ArrowRight, Save, RotateCcw } from "lucide-react";
+import { Target, Search, ChevronRight, Zap, ArrowRight, Save, RotateCcw, Bot } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";

@@ -73,6 +73,6 @@ export const MOCK_NEWS: NewsItem[] = [
 ];
 
 export const MOCK_TRADES = [
-  { id: "t1", symbol: "EURUSD", type: "buy", price: 1.0845, sl: 1.0820, tp: 1.0890, profit: 12.50 },
-  { id: "t2", symbol: "GBPUSD", type: "sell", price: 1.2630, sl: 1.2660, tp: 1.2580, profit: -4.20 },
+  { id: "t1", symbol: "EURUSD", type: "buy", size: 0.10, price: 1.0845, sl: 1.0820, tp: 1.0890, profit: 12.50 },
+  { id: "t2", symbol: "GBPUSD", type: "sell", size: 0.50, price: 1.2630, sl: 1.2660, tp: 1.2580, profit: -4.20 },
 ];

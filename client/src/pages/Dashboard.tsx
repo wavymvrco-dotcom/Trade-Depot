@@ -1,9 +1,4 @@
 import { useState, useCallback, useMemo } from "react";
-import { 
-  ResizableHandle, 
-  ResizablePanel, 
-  ResizablePanelGroup 
-} from "@/components/ui/resizable";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { ChartPanel } from "@/components/terminal/ChartPanel";
 import { ChartTabs } from "@/components/terminal/ChartTabs";
@@ -18,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 interface ChartTab {
   id: string;
@@ -107,100 +103,130 @@ export default function Dashboard() {
 
   return (
     <AppLayout>
-      <ResizablePanelGroup direction="horizontal" className="h-full">
-        {/* Main Chart Area */}
-        <ResizablePanel defaultSize={65} minSize={35} className="md:min-w-0">
-          <ResizablePanelGroup direction="vertical">
-            {/* Chart Container */}
-            <ResizablePanel defaultSize={70} className="flex flex-col">
-              {/* Chart Tabs */}
-              <ChartTabs
-                tabs={tabs}
-                activeTab={activeTabId}
-                onSelectTab={setActiveTabId}
-                onAddTab={() => setShowAddChart(true)}
-                onCloseTab={handleCloseTab}
-              />
-              
-              {/* Strategy Panel */}
-              <StrategyPanel
-                symbol={activeTab.symbol}
-                currentStrategy={activeTab.strategy}
-                onStrategySet={handleSetStrategy}
-                onStrategyAdvice={handleStrategyAdvice}
-                canCopyFrom={otherStrategy}
-              />
-              
-              {/* Chart */}
-              <div className="flex-1 min-h-0">
-                <ChartPanel symbol={activeTab.symbol} />
-              </div>
-            </ResizablePanel>
+      <div className="flex-1 flex flex-col h-full overflow-hidden bg-background">
+        
+        {/* Top Header / Chart Tabs */}
+        <div className="shrink-0 bg-card/40 border-b border-border/50">
+          <ChartTabs
+            tabs={tabs}
+            activeTab={activeTabId}
+            onSelectTab={setActiveTabId}
+            onAddTab={() => setShowAddChart(true)}
+            onCloseTab={handleCloseTab}
+          />
+        </div>
+
+        {/* Main Interface Layout */}
+        <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
+          
+          {/* Left Column: Chart & Bottom Panel */}
+          <div className="flex-1 flex flex-col min-w-0 border-r border-border/50">
             
-            <ResizableHandle />
-            
-            {/* Bottom Panel: Trades & News */}
-            <ResizablePanel defaultSize={30}>
-              <ResizablePanelGroup direction="horizontal">
-                {/* Active Trades */}
-                <ResizablePanel defaultSize={70} className="bg-card/30">
-                  <div className="h-full flex flex-col">
-                    <div className="h-10 px-4 border-b border-border flex items-center bg-card/50">
-                      <span className="font-semibold text-sm">Terminal: Trade Operations</span>
-                    </div>
-                    <div className="flex-1 overflow-auto">
-                       <Table>
-                        <TableHeader className="bg-muted/50 sticky top-0">
-                          <TableRow className="hover:bg-transparent">
-                            <TableHead className="w-[100px] text-xs h-8">Order ID</TableHead>
-                            <TableHead className="text-xs h-8">Time</TableHead>
-                            <TableHead className="text-xs h-8">Type</TableHead>
-                            <TableHead className="text-xs h-8">Size</TableHead>
-                            <TableHead className="text-xs h-8">Symbol</TableHead>
-                            <TableHead className="text-xs h-8">Price</TableHead>
-                            <TableHead className="text-xs h-8 text-right">Profit</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {MOCK_TRADES.map((trade) => (
-                            <TableRow key={trade.id} className="font-mono text-xs border-border hover:bg-muted/30">
-                              <TableCell>{trade.id}</TableCell>
-                              <TableCell>10:45:22</TableCell>
-                              <TableCell>
-                                <span className={trade.type === 'buy' ? 'text-green-500' : 'text-red-500'}>
-                                  {trade.type.toUpperCase()}
-                                </span>
-                              </TableCell>
-                              <TableCell>0.10</TableCell>
-                              <TableCell>{trade.symbol}</TableCell>
-                              <TableCell>{trade.price}</TableCell>
-                              <TableCell className={`text-right ${trade.profit > 0 ? 'text-green-500' : 'text-red-500'}`}>
-                                {trade.profit > 0 ? '+' : ''}{trade.profit.toFixed(2)}
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    </div>
+            {/* Main Chart Area */}
+            <div className="flex-1 relative bg-[#131722] min-h-[300px]">
+               <ChartPanel symbol={activeTab.symbol} />
+            </div>
+
+            {/* Bottom Panel: Trades & News Tabbed Interface */}
+            <div className="h-64 shrink-0 bg-card/30 border-t border-border/50 flex flex-col">
+              <Tabs defaultValue="positions" className="w-full h-full flex flex-col">
+                <div className="px-4 border-b border-border/50 bg-muted/20">
+                  <TabsList className="bg-transparent h-10 p-0 gap-6">
+                    <TabsTrigger value="positions" className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none rounded-none px-0 h-10 text-[11px] uppercase tracking-wider font-semibold text-muted-foreground data-[state=active]:text-foreground transition-none">
+                      <span className="flex items-center gap-2">
+                        Open Positions
+                        <span className="bg-primary/20 text-primary px-1.5 py-0.5 rounded text-[10px]">2</span>
+                      </span>
+                    </TabsTrigger>
+                    <TabsTrigger value="history" className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none rounded-none px-0 h-10 text-[11px] uppercase tracking-wider font-semibold text-muted-foreground data-[state=active]:text-foreground transition-none">
+                      Trade History
+                    </TabsTrigger>
+                    <TabsTrigger value="news" className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none rounded-none px-0 h-10 text-[11px] uppercase tracking-wider font-semibold text-muted-foreground data-[state=active]:text-foreground transition-none">
+                      <span className="flex items-center gap-2">
+                        <div className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse"></div>
+                        Live News Feed
+                      </span>
+                    </TabsTrigger>
+                  </TabsList>
+                </div>
+                
+                <TabsContent value="positions" className="flex-1 m-0 overflow-auto bg-background/20 data-[state=active]:flex flex-col">
+                  <Table>
+                    <TableHeader className="bg-muted/30 sticky top-0 z-10 backdrop-blur-sm">
+                      <TableRow className="hover:bg-transparent border-b-border/30">
+                        <TableHead className="w-[100px] text-[10px] uppercase tracking-wider font-semibold h-8 text-muted-foreground">Order ID</TableHead>
+                        <TableHead className="text-[10px] uppercase tracking-wider font-semibold h-8 text-muted-foreground">Time</TableHead>
+                        <TableHead className="text-[10px] uppercase tracking-wider font-semibold h-8 text-muted-foreground">Type</TableHead>
+                        <TableHead className="text-[10px] uppercase tracking-wider font-semibold h-8 text-muted-foreground">Size</TableHead>
+                        <TableHead className="text-[10px] uppercase tracking-wider font-semibold h-8 text-muted-foreground">Symbol</TableHead>
+                        <TableHead className="text-[10px] uppercase tracking-wider font-semibold h-8 text-muted-foreground">Price</TableHead>
+                        <TableHead className="text-[10px] uppercase tracking-wider font-semibold h-8 text-right text-muted-foreground">Profit</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {MOCK_TRADES.map((trade) => (
+                        <TableRow key={trade.id} className="font-mono text-[11px] border-border/20 hover:bg-muted/30 transition-colors">
+                          <TableCell className="text-muted-foreground">{trade.id}</TableCell>
+                          <TableCell className="text-muted-foreground">10:45:22</TableCell>
+                          <TableCell>
+                            <span className={trade.type === 'buy' ? 'text-green-500 font-bold bg-green-500/10 px-1.5 py-0.5 rounded' : 'text-red-500 font-bold bg-red-500/10 px-1.5 py-0.5 rounded'}>
+                              {trade.type.toUpperCase()}
+                            </span>
+                          </TableCell>
+                          <TableCell>{trade.size?.toFixed(2) || '0.10'}</TableCell>
+                          <TableCell className="font-bold">{trade.symbol}</TableCell>
+                          <TableCell>{trade.price}</TableCell>
+                          <TableCell className={`text-right font-bold ${trade.profit > 0 ? 'text-green-500' : 'text-red-500'}`}>
+                            {trade.profit > 0 ? '+' : ''}{trade.profit.toFixed(2)}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TabsContent>
+                
+                <TabsContent value="history" className="flex-1 m-0 overflow-auto bg-background/20 flex items-center justify-center text-muted-foreground text-xs p-4 text-center">
+                  <div className="flex flex-col items-center gap-2">
+                     <p>No recent trade history available.</p>
+                     <p className="text-[10px]">Your closed trades and P/L performance will appear here.</p>
                   </div>
-                </ResizablePanel>
-                <ResizableHandle />
-                {/* News Feed in Bottom Right */}
-                <ResizablePanel defaultSize={30}>
-                  <EconomicFeed />
-                </ResizablePanel>
-              </ResizablePanelGroup>
-            </ResizablePanel>
-          </ResizablePanelGroup>
-        </ResizablePanel>
-        
-        <ResizableHandle />
-        
-        {/* Right Sidebar: Order Entry */}
-        <ResizablePanel defaultSize={35} maxSize={45} minSize={20} className="bg-card overflow-hidden md:min-w-0">
-          <EnhancedOrderPanel />
-        </ResizablePanel>
-      </ResizablePanelGroup>
+                </TabsContent>
+
+                <TabsContent value="news" className="flex-1 m-0 overflow-hidden data-[state=active]:flex flex-col relative">
+                  <div className="absolute inset-0">
+                    <EconomicFeed />
+                  </div>
+                </TabsContent>
+              </Tabs>
+            </div>
+          </div>
+
+          {/* Right Column: Unified Order & Strategy Sidebar */}
+          <div className="w-full md:w-[320px] lg:w-[360px] shrink-0 bg-card flex flex-col h-[50vh] md:h-auto overflow-hidden">
+             
+             {/* Strategy Section */}
+             <div className="shrink-0 bg-background/30">
+               <div className="px-5 py-3 border-b border-border/50 flex items-center justify-between bg-muted/20">
+                 <span className="font-semibold text-xs uppercase tracking-wider text-muted-foreground">AI Strategy Settings</span>
+               </div>
+               <StrategyPanel
+                  symbol={activeTab.symbol}
+                  currentStrategy={activeTab.strategy}
+                  onStrategySet={handleSetStrategy}
+                  onStrategyAdvice={handleStrategyAdvice}
+                  canCopyFrom={otherStrategy}
+                />
+             </div>
+
+             {/* Order Entry Section */}
+             <div className="flex-1 overflow-hidden flex flex-col relative bg-card/50">
+               <EnhancedOrderPanel />
+             </div>
+             
+          </div>
+
+        </div>
+      </div>
 
       {/* AI Notification Overlay */}
       <AINotification onExecute={handleExecuteTrade} onCancel={handleCancelTrade} />
