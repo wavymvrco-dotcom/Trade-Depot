@@ -5,56 +5,46 @@ export const TradingViewChart = memo(function TradingViewChart({ symbol = "EURUS
 
   useEffect(() => {
     if (!container.current) return;
-    
-    // Clear the container
     container.current.innerHTML = '';
-    
-    const script = document.createElement("script");
-    script.src = "https://s3.tradingview.com/external-embedding/tv-widget-symbol-info-and-chart.js";
-    script.type = "text/javascript";
-    script.async = true;
-    script.innerHTML = `
-      {
-        "symbol": "FX:${symbol}",
-        "width": "100%",
-        "height": "100%",
-        "locale": "en",
-        "colorTheme": "dark",
-        "isTransparent": true,
-        "autosize": true,
-        "showVolume": false,
-        "hideDateRanges": false,
-        "hideMarketStatus": false,
-        "hideSymbolLogo": false,
-        "scalePosition": "right",
-        "scaleMode": "Normal",
-        "fontFamily": "-apple-system, BlinkMacSystemFont, Trebuchet MS, Roboto, Ubuntu, sans-serif",
-        "fontSize": "10",
-        "noTimeScale": false,
-        "valuesTracking": "1",
-        "changeMode": "price-and-percent",
-        "chartType": "area",
-        "maLineColor": "#2962FF",
-        "maLineWidth": 1,
-        "maLength": 9,
-        "lineWidth": 2,
-        "lineType": 0,
-        "dateRanges": [
-          "1d|1",
-          "1m|30",
-          "3m|60",
-          "12m|1D",
-          "60m|1W",
-          "all|1M"
-        ]
-      }
+
+    const html = `
+      <div class="tradingview-widget-container" style="height:100%;width:100%">
+        <div class="tradingview-widget-container__widget" style="height:calc(100% - 32px);width:100%"></div>
+        <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-symbol-overview.js" async>
+          ${JSON.stringify({
+            symbols: [[`FX:${symbol}`, `FX:${symbol}|1D`]],
+            chartOnly: false,
+            width: "100%",
+            height: "100%",
+            locale: "en",
+            colorTheme: "dark",
+            autosize: true,
+            showVolume: false,
+            showMA: false,
+            hideDateRanges: false,
+            hideMarketStatus: false,
+            hideSymbolLogo: false,
+            scalePosition: "right",
+            scaleMode: "Normal",
+            fontFamily: "-apple-system, BlinkMacSystemFont, Trebuchet MS, Roboto, Ubuntu, sans-serif",
+            fontSize: "10",
+            noTimeScale: false,
+            valuesTracking: "1",
+            changeMode: "price-and-percent",
+            chartType: "area",
+            lineWidth: 2,
+            lineType: 0,
+            isTransparent: true,
+            dateRanges: ["1d|1", "1m|30", "3m|60", "12m|1D", "60m|1W", "all|1M"],
+          })}
+        <\/script>
+      </div>
     `;
-    container.current.appendChild(script);
+    const fragment = document.createRange().createContextualFragment(html);
+    container.current.appendChild(fragment);
+
+    return () => { if (container.current) container.current.innerHTML = ''; };
   }, [symbol]);
 
-  return (
-    <div className="tradingview-widget-container h-full w-full" ref={container}>
-      <div className="tradingview-widget-container__widget h-full w-full"></div>
-    </div>
-  );
+  return <div ref={container} className="h-full w-full" />;
 });
