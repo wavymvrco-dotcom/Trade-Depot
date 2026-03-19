@@ -1,12 +1,21 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 
-// Market prices - refetch every 5 seconds for live feel
+// Market prices — server caches 30s from Twelve Data; poll every 15s
 export function useMarketPrices() {
   return useQuery({
     queryKey: ["/api/market/prices"],
-    refetchInterval: 5000,
+    refetchInterval: 15000,
     staleTime: 0,
+  });
+}
+
+// Market data status (Twelve Data connection health)
+export function useMarketStatus() {
+  return useQuery({
+    queryKey: ["/api/market/status"],
+    refetchInterval: 60000,
+    staleTime: 30000,
   });
 }
 

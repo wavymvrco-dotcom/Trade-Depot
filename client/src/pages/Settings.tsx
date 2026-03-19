@@ -4,7 +4,7 @@ import {
   Settings as SettingsIcon, Bell, Shield, LogOut, Save,
   CheckCircle2, XCircle, Loader2, Wifi, Eye, EyeOff,
   PlugZap, Monitor, CandlestickChart, Building2, Server,
-  AlertCircle, Bot, LineChart, User, RefreshCw
+  AlertCircle, Bot, LineChart, User, RefreshCw, Radio, BarChart2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { useSettings, useSaveSettings } from "@/hooks/useApi";
+import { useSettings, useSaveSettings, useMarketStatus } from "@/hooks/useApi";
 import { useAuth } from "@/hooks/useAuth";
 import { apiRequest } from "@/lib/queryClient";
 import type { UserSettings } from "@shared/schema";
@@ -72,6 +72,23 @@ export default function Settings() {
   const [tvMsg, setTvMsg] = useState("");
   const [bkStatus, setBkStatus] = useState<TestStatus>("idle");
   const [bkMsg, setBkMsg] = useState("");
+
+  // Market data (Twelve Data)
+  const { data: marketStatusRaw, refetch: refetchMarketStatus } = useMarketStatus();
+  const marketStatus = marketStatusRaw as any;
+  const [mdVerifyStatus, setMdVerifyStatus] = useState<TestStatus>("idle");
+  const [mdVerifyMsg, setMdVerifyMsg] = useState("");
+
+  const verifyMarketData = async () => {
+    setMdVerifyStatus("testing"); setMdVerifyMsg("");
+    try {
+      const res = await apiRequest("POST", "/api/market/verify", {});
+      const data = await res.json();
+      setMdVerifyStatus(data.connected ? "connected" : "failed");
+      setMdVerifyMsg(data.message);
+      if (data.connected) { refetchMarketStatus(); toast({ title: "Market data connected!", description: data.message, className: "border-green-500/50" }); }
+    } catch { setMdVerifyStatus("failed"); setMdVerifyMsg("Network error. Try again."); }
+  };
 
   // AI provider state
   const [aiKeys, setAiKeys] = useState<Record<string, string>>({});
@@ -246,6 +263,54 @@ export default function Settings() {
             {/* ━━━━ INTEGRATIONS ━━━━ */}
             <div>
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3 px-1">Connected Integrations</p>
+
+              {/* ── Twelve Data — Market Feed ── */}
+              <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}
+                className="bg-card/50 border border-border rounded-xl overflow-hidden mb-3">
+                <div className="px-5 py-4 border-b border-border/60 bg-card/30 flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-green-500/15 flex items-center justify-center">
+                      <BarChart2 className="w-4 h-4 text-green-400" />
+                    </div>
+                    <div>
+                      <p className="font-semibold text-sm">Twelve Data — Live Prices</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {marketStatus?.status === "connected"
+                          ? `Connected · ${marketStatus.provider} · Shared key`
+                          : marketStatus?.hasApiKey
+                          ? "API key present — click Verify to test"
+                          : "No API key — prices are simulated"}
+                      </p>
+                    </div>
+                  </div>
+                  <StatusPill
+                    status={mdVerifyStatus !== "idle" ? mdVerifyStatus : (marketStatus?.status === "connected" ? "connected" : "idle")}
+                    connectedAt={marketStatus?.lastVerifiedAt ? new Date(marketStatus.lastVerifiedAt).toISOString() : null}
+                  />
+                </div>
+                <div className="p-5 space-y-3">
+                  <div className="bg-muted/20 border border-border rounded-lg p-3 text-xs space-y-1">
+                    <p className="font-semibold text-foreground flex items-center gap-1.5">
+                      <Radio className="w-3.5 h-3.5 text-green-400" /> Shared server-side key
+                    </p>
+                    <p className="text-muted-foreground">This key is embedded in the server — all users get live forex prices automatically. No individual accounts needed.</p>
+                    {marketStatus?.cacheAge != null && (
+                      <p className="text-muted-foreground">Cache age: <span className="font-mono text-foreground">{Math.round(marketStatus.cacheAge / 1000)}s</span> · Refreshes every 30s</p>
+                    )}
+                  </div>
+                  <Button
+                    onClick={verifyMarketData}
+                    disabled={mdVerifyStatus === "testing"}
+                    className={cn("w-full gap-2", mdVerifyStatus === "connected" && "bg-green-600 hover:bg-green-700")}
+                    data-testid="button-verify-marketdata"
+                  >
+                    {mdVerifyStatus === "testing" ? <><Loader2 className="w-4 h-4 animate-spin" />Pinging Twelve Data…</>
+                      : mdVerifyStatus === "connected" ? <><CheckCircle2 className="w-4 h-4" />Live — Re-verify</>
+                      : <><Wifi className="w-4 h-4" />Verify Live Connection</>}
+                  </Button>
+                  <FeedbackBar status={mdVerifyStatus} msg={mdVerifyMsg} />
+                </div>
+              </motion.div>
 
               {/* ── TradingView ── */}
               <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}
