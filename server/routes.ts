@@ -366,6 +366,13 @@ Respond ONLY with this JSON:
     const userId = (req.session as any)?.userId;
     if (!userId) return res.json({ completed: false });
     const s = await storage.getUserSettings(userId);
+    // Auto-complete for users who already have a broker or AI connected
+    const alreadySetup = s?.brokerConnected || s?.openaiConnected || s?.anthropicConnected ||
+      s?.geminiConnected || s?.groqConnected || s?.perplexityConnected;
+    if (alreadySetup && !s?.onboardingCompleted) {
+      await storage.upsertUserSettings({ userId, onboardingCompleted: true } as any);
+      return res.json({ completed: true });
+    }
     res.json({ completed: s?.onboardingCompleted ?? false });
   });
 

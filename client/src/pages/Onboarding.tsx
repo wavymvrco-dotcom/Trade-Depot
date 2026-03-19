@@ -163,11 +163,14 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
         riskMode: strategyGoal === "aggressive" ? "high" : strategyGoal === "conservative" ? "low" : "moderate",
       });
 
-      // 3. Mark onboarding complete (server-side)
-      await apiRequest("POST", "/api/settings/complete-onboarding", {});
-
-      // 4. Also set localStorage as a fast-path cache
+      // 3. Mark onboarding complete — localStorage is the primary gate,
+      //    server-side is best-effort (session may have expired on restart)
       localStorage.setItem("tradeai_onboarded", "true");
+      try {
+        await apiRequest("POST", "/api/settings/complete-onboarding", {});
+      } catch {
+        // Session may have expired — localStorage flag is sufficient to proceed
+      }
 
       toast({ title: "Setup complete! Welcome to TradeAI.", className: "border-green-500/50" });
       onComplete?.();

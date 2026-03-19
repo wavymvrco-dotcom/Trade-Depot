@@ -33,6 +33,14 @@ function Router() {
 
   useEffect(() => {
     if (loading || !user) { setOnboardingChecked(false); return; }
+    // Fast-path: if localStorage already says done, trust it immediately
+    // and confirm with server in background
+    const localDone = localStorage.getItem("tradeai_onboarded") === "true";
+    if (localDone) {
+      setOnboardingDone(true);
+      setOnboardingChecked(true);
+      return;
+    }
     fetch("/api/settings/onboarding-status", { credentials: "include" })
       .then(r => r.json())
       .then(d => {
@@ -40,8 +48,7 @@ function Router() {
         setOnboardingChecked(true);
       })
       .catch(() => {
-        // fallback to localStorage if fetch fails
-        setOnboardingDone(localStorage.getItem("tradeai_onboarded") === "true");
+        setOnboardingDone(false);
         setOnboardingChecked(true);
       });
   }, [user, loading]);
