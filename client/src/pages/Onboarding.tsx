@@ -61,15 +61,15 @@ export default function Onboarding() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4 relative overflow-hidden">
+    <div className="min-h-[100dvh] w-screen bg-background flex flex-col items-center justify-center p-4 md:py-8 relative">
       {/* Background decorations */}
-      <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary/20 rounded-full blur-[128px] pointer-events-none" />
-      <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-accent/20 rounded-full blur-[128px] pointer-events-none" />
+      <div className="fixed top-1/4 left-1/4 w-96 h-96 bg-primary/20 rounded-full blur-[128px] pointer-events-none" />
+      <div className="fixed bottom-1/4 right-1/4 w-96 h-96 bg-accent/20 rounded-full blur-[128px] pointer-events-none" />
 
-      <div className="w-full max-w-2xl bg-card/60 backdrop-blur-xl border border-border rounded-2xl shadow-2xl overflow-hidden relative z-10">
+      <div className="w-full max-w-2xl bg-card/60 backdrop-blur-xl border border-border rounded-2xl shadow-2xl flex flex-col relative z-10 my-auto">
         
         {/* Progress Bar */}
-        <div className="flex h-1 bg-muted">
+        <div className="flex h-1 bg-muted shrink-0 rounded-t-2xl overflow-hidden">
           <motion.div 
             className="bg-primary h-full"
             initial={{ width: "16%" }}
@@ -78,7 +78,7 @@ export default function Onboarding() {
           />
         </div>
 
-        <div className="p-8 md:p-12 min-h-[500px] flex flex-col">
+        <div className="p-6 md:p-10 flex flex-col flex-1">
           <AnimatePresence mode="wait">
             
             {step === 1 && (
@@ -387,7 +387,7 @@ export default function Onboarding() {
           </AnimatePresence>
 
           {/* Navigation Buttons */}
-          <div className="flex justify-between items-center mt-auto pt-8 border-t border-border/50">
+          <div className="flex justify-between items-center mt-6 pt-6 border-t border-border/50 shrink-0">
             {step > 1 ? (
               <Button variant="ghost" onClick={() => setStep(step - 1)}>
                 Back
