@@ -4,6 +4,7 @@ import {
   ChevronDown, ChevronRight, BookOpen, Search, CheckCircle2,
   Circle, Clock, Trophy, Zap, TrendingUp, Brain, Shield,
   BarChart2, Layers, Target, AlertTriangle, Star, Filter, HelpCircle, Calculator,
+  Building2, PanelLeftClose, PanelLeftOpen,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
@@ -45,6 +46,31 @@ const QUIZZES: Record<string, QuizQ[]> = {
   "backtesting": [
     { q: "What is overfitting (curve fitting) in backtesting?", options: ["Having too many trades","Optimizing parameters to fit past data so well it fails going forward","Running too many backtest simulations","Using the wrong time period"], correct: 1, explanation: "Overfitting happens when you optimize a strategy to look perfect on past data. It usually fails in live trading because it has no forward-looking edge." },
     { q: "How many trades do you need for a statistically significant backtest?", options: ["10 trades","50 trades","200+ trades","1000+ trades only"], correct: 2, explanation: "You need at least 200+ trades for statistical significance. Fewer trades means your results could easily be due to random chance." },
+  ],
+  "ms-delivery": [
+    { q: "What does BOS (Break of Structure) signal in ICT methodology?", options: ["A failed breakout","A confirmed shift in market structure direction","A liquidity sweep only","End of trend"], correct: 1, explanation: "BOS (Break of Structure) is a confirmed break of a previous swing high (in uptrend) or swing low (in downtrend), confirming structural continuation." },
+    { q: "What is a Change of Character (CHoCH)?", options: ["A candle pattern","The first sign that a trend may be reversing","When RSI crosses 50","A news-driven move"], correct: 1, explanation: "CHoCH is the FIRST break of structure against the prevailing trend. It's the earliest warning of a potential trend reversal — not confirmed yet, but a sign of weakening." },
+  ],
+  "ote": [
+    { q: "What is the Optimal Trade Entry (OTE) zone in ICT?", options: ["0.236–0.382 Fibonacci","0.618–0.79 Fibonacci retracement","0.5 Fibonacci only","The high or low of the session"], correct: 1, explanation: "OTE is the 0.618 to 0.79 (79%) Fibonacci retracement zone. This is where smart money re-enters after an impulse move — providing the best risk-to-reward." },
+  ],
+  "bid-ask-depth": [
+    { q: "In an order book, a large bid wall (many buy orders) at a key level typically indicates?", options: ["Strong selling pressure above","Institutional support — price unlikely to break down through it","A guaranteed reversal","Retail buying only"], correct: 1, explanation: "Large resting bids act as support. Institutions place iceberg orders (only showing part of their size) to accumulate at key levels. Price often respects these walls." },
+  ],
+  "cumulative-delta": [
+    { q: "What does negative cumulative delta during a price rally indicate?", options: ["Strong buy pressure confirming the rally","Hidden selling — institutions absorbing the rally","Delta doesn't matter","Random noise"], correct: 1, explanation: "Bearish divergence on delta: price rises but more selling is happening at the ask than buying. Institutions are distributing into retail buying — a warning the rally may fail." },
+  ],
+  "stat-arb": [
+    { q: "In pairs trading, when would you buy one asset and short another?", options: ["When both are rising","When the spread between correlated assets diverges beyond its historical mean","When both hit new highs","When volume is low"], correct: 1, explanation: "Pairs trading exploits mean reversion. When two historically correlated assets diverge, you buy the underperformer and short the outperformer, betting on convergence." },
+  ],
+  "momentum-factor": [
+    { q: "Which time horizon does academic research show momentum factors work best?", options: ["1-5 minutes","1 day only","3-12 months cross-sectionally","5+ years"], correct: 2, explanation: "Cross-sectional momentum (buying recent 3-12 month winners, shorting losers) is one of the most robust documented risk premia. It persists because of investor behavioural biases and slow institutional repositioning." },
+  ],
+  "dxy-correlations": [
+    { q: "If DXY (Dollar Index) is rising sharply, what typically happens to EUR/USD?", options: ["EUR/USD rises","EUR/USD falls","No correlation","EUR/USD becomes more volatile only"], correct: 1, explanation: "EUR/USD has ~-0.9 correlation with DXY. Since EUR is ~57% of the dollar index, a rising DXY almost always means falling EUR/USD. Monitoring DXY gives advance warning of EUR/USD direction." },
+  ],
+  "bond-yield-fx": [
+    { q: "US 10-year Treasury yields rise sharply. What is the most likely impact on USD/JPY?", options: ["USD/JPY falls","USD/JPY rises","No impact","Yen strengthens"], correct: 1, explanation: "USD/JPY has ~0.85 historical correlation with US 10yr yields. Higher yields → more attractive US assets → capital flows into USD → USD/JPY rises. This is the core carry trade mechanic." },
   ],
 };
 

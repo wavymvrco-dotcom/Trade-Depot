@@ -8,7 +8,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useState, useEffect, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { useActiveStrategy, useSaveStrategy, usePositions, usePositionHistory } from "@/hooks/useApi";
+import { useActiveStrategy, useSaveStrategy, usePositions, usePositionHistory, useSettings } from "@/hooks/useApi";
 import { apiRequest } from "@/lib/queryClient";
 import type { Position, Strategy as StrategyType } from "@shared/schema";
 
@@ -319,6 +319,8 @@ export default function Strategy() {
   const { data: rawStrategy, isLoading } = useActiveStrategy();
   const activeStrategy = rawStrategy as StrategyType | null | undefined;
   const saveStrategy = useSaveStrategy();
+  const { data: rawSettings } = useSettings();
+  const liveBalance = parseFloat(String((rawSettings as any)?.brokerBalance ?? 10000));
   const { data: openPositions = [] } = usePositions();
   const { data: closedPositions = [] } = usePositionHistory();
 
@@ -335,11 +337,12 @@ export default function Strategy() {
     riskPercent: 2.0,
     maxPositions: 3,
     rrRatio: 2.5,
-    accountSize: 10000,
+    accountSize: liveBalance,
     description: "Focus on EURUSD. Look for breakout patterns and MACD crossovers. Assess economic impact on upswings/downswings. Avoid trading 30m before NFP data.",
   });
 
   useEffect(() => {
+    const baseBalance = liveBalance;
     if (activeStrategy) {
       setForm({
         name: activeStrategy.name,
@@ -348,11 +351,13 @@ export default function Strategy() {
         riskPercent: activeStrategy.riskPercent,
         maxPositions: activeStrategy.maxPositions,
         rrRatio: activeStrategy.rrRatio,
-        accountSize: (activeStrategy as any).accountSize ?? 10000,
+        accountSize: (activeStrategy as any).accountSize ?? baseBalance,
         description: activeStrategy.description || "",
       });
+    } else if (baseBalance !== 10000) {
+      setForm(f => ({ ...f, accountSize: baseBalance }));
     }
-  }, [activeStrategy]);
+  }, [activeStrategy, liveBalance]);
 
   const handleSave = async () => {
     try {
@@ -469,9 +474,9 @@ export default function Strategy() {
                       <h3 className="font-bold">Risk Parameters</h3>
                     </div>
                     {[
-                      { label: "Account Capital", value: `$${((activeStrategy as any)?.accountSize ?? 10000).toLocaleString()}` },
+                      { label: "Account Capital", value: `$${((activeStrategy as any)?.accountSize ?? liveBalance).toLocaleString()}` },
                       { label: "Max Risk Per Trade", value: `${strategy.riskPercent}%` },
-                      { label: "Max Risk Per Trade ($)", value: `$${(((activeStrategy as any)?.accountSize ?? 10000) * strategy.riskPercent / 100).toFixed(2)}` },
+                      { label: "Max Risk Per Trade ($)", value: `$${(((activeStrategy as any)?.accountSize ?? liveBalance) * strategy.riskPercent / 100).toFixed(2)}` },
                       { label: "Min Reward-to-Risk", value: `1:${strategy.rrRatio}` },
                       { label: "Max Open Positions", value: String(strategy.maxPositions) },
                       { label: "Trading Goal", value: GOAL_LABELS[strategy.goal] || strategy.goal },
