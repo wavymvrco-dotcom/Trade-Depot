@@ -114,6 +114,10 @@ export class DatabaseStorage implements IStorage {
     await db.update(strategies).set({ isActive: false }).where(eq(strategies.userId, userId));
   }
 
+  async getPositionById(id: string) {
+    const [p] = await db.select().from(positions).where(eq(positions.id, id));
+    return p ?? null;
+  }
   async getOpenPositions(userId: string) {
     return db.select().from(positions).where(and(eq(positions.userId, userId), eq(positions.status, "open"))).orderBy(desc(positions.openedAt));
   }

@@ -10,6 +10,8 @@ import { testMT5Bridge, placeMT5Order } from "./brokers/mt5";
 import { runBacktest, fetchCandlesForAI } from "./backtest";
 import { sendEmail, verifySmtp, tradeAlertHtml } from "./email";
 import { insertStrategySchema, insertPositionSchema, insertUserSchema, insertPriceAlertSchema, insertNotificationSchema, insertTradeJournalSchema, insertMarketplaceSchema } from "@shared/schema";
+import { generateTradeReview, getAllKnowledge, getTradeReviews, getTradeReviewByPosition, generateWeeklyReport } from "./ai-knowledge";
+import { getRiskDashboard, getRiskLimits, updateRiskLimits, resumeTrading } from "./risk";
 import { z } from "zod";
 
 const BCRYPT_ROUNDS = 12;
@@ -295,9 +297,27 @@ Respond ONLY with this JSON:
     try {
       const { id } = req.params;
       const { closePrice, profit } = req.body;
+      const userId = (req.session as any)?.userId || DEMO_USER_ID;
       const position = await storage.closePosition(id, closePrice, profit);
       if (!position) return res.status(404).json({ message: "Position not found" });
       res.json(position);
+      // Fire AI trade review asynchronously (non-blocking)
+      if (position) {
+        generateTradeReview({
+          userId,
+          positionId: position.id,
+          symbol: position.symbol,
+          direction: position.type === "buy" ? "long" : "short",
+          entryPrice: position.entryPrice,
+          exitPrice: closePrice,
+          stopLoss: position.stopLoss,
+          takeProfit: position.takeProfit,
+          profit: position.profit,
+          openedAt: position.openedAt ? new Date(position.openedAt) : new Date(),
+          closedAt: new Date(),
+          aiSignal: position.aiSignal,
+        }).catch(() => {});
+      }
     } catch (e: any) {
       res.status(500).json({ message: e.message });
     }
@@ -1113,6 +1133,106 @@ Respond ONLY with this JSON:
     if (!bridgeUrl) return res.status(400).json({ message: "bridgeUrl required" });
     const result = await testMT5Bridge(bridgeUrl);
     res.json(result);
+  });
+
+  // ── AI Knowledge Base ───────────────────────────────────────────────────────
+
+  app.get("/api/ai/knowledge", async (_req: Request, res: Response) => {
+    try {
+      const knowledge = await getAllKnowledge();
+      res.json(knowledge);
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  app.get("/api/ai/reviews", async (req: Request, res: Response) => {
+    try {
+      const userId = (req.session as any)?.userId || DEMO_USER_ID;
+      const limit = parseInt(req.query.limit as string) || 20;
+      const reviews = await getTradeReviews(userId, limit);
+      res.json(reviews);
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  app.get("/api/ai/reviews/:positionId", async (req: Request, res: Response) => {
+    try {
+      const review = await getTradeReviewByPosition(req.params.positionId);
+      if (!review) return res.status(404).json({ message: "No review yet" });
+      res.json(review);
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  app.post("/api/ai/reviews/:positionId/generate", async (req: Request, res: Response) => {
+    try {
+      const userId = (req.session as any)?.userId || DEMO_USER_ID;
+      const position = await storage.getPositionById(req.params.positionId);
+      if (!position) return res.status(404).json({ message: "Position not found" });
+      if (position.status !== "closed") return res.status(400).json({ message: "Position must be closed" });
+      generateTradeReview({
+        userId,
+        positionId: position.id,
+        symbol: position.symbol,
+        direction: position.type === "buy" ? "long" : "short",
+        entryPrice: position.entryPrice,
+        exitPrice: position.currentPrice ?? position.entryPrice,
+        stopLoss: position.stopLoss,
+        takeProfit: position.takeProfit,
+        profit: position.profit,
+        openedAt: position.openedAt ? new Date(position.openedAt) : new Date(),
+        closedAt: position.closedAt ? new Date(position.closedAt) : new Date(),
+        aiSignal: position.aiSignal,
+      }).catch(() => {});
+      res.json({ message: "Review generation started" });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  app.get("/api/ai/weekly-report", async (req: Request, res: Response) => {
+    try {
+      const userId = (req.session as any)?.userId || DEMO_USER_ID;
+      const report = await generateWeeklyReport(userId);
+      res.json({ report: report ?? "No trades this week to analyze." });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  // ── Risk Dashboard ──────────────────────────────────────────────────────────
+
+  app.get("/api/risk/dashboard", async (req: Request, res: Response) => {
+    try {
+      const userId = (req.session as any)?.userId || DEMO_USER_ID;
+      const dashboard = await getRiskDashboard(userId);
+      res.json(dashboard);
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  app.put("/api/risk/limits", async (req: Request, res: Response) => {
+    try {
+      const userId = (req.session as any)?.userId || DEMO_USER_ID;
+      const updated = await updateRiskLimits(userId, req.body);
+      res.json(updated);
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  app.post("/api/risk/resume", async (req: Request, res: Response) => {
+    try {
+      const userId = (req.session as any)?.userId || DEMO_USER_ID;
+      await resumeTrading(userId);
+      res.json({ ok: true });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
   });
 
   return httpServer;

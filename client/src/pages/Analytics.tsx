@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   BarChart2, TrendingUp, TrendingDown, Trophy, Target, RefreshCw,
   Award, Percent, DollarSign, Activity, AlertTriangle, Users, Copy, Check, X, Download, Grid3x3, Clock,
+  Shield, PlayCircle, PauseCircle,
 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { Button } from "@/components/ui/button";
@@ -580,6 +581,176 @@ function LeaderboardPanel() {
   );
 }
 
+// ─── Risk Dashboard ───────────────────────────────────────────────────────────
+function RiskDashboard() {
+  const queryClient = useQueryClient();
+  const { data: dash, isLoading, refetch } = useQuery<any>({
+    queryKey: ["/api/risk/dashboard"],
+    queryFn: () => apiRequest("GET", "/api/risk/dashboard").then(r => r.json()),
+    refetchInterval: 30000,
+  });
+
+  const resume = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/risk/resume").then(r => r.json()),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/risk/dashboard"] }),
+  });
+
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({ dailyLossLimit: 500, maxDrawdownLimit: 2000, maxOpenPositions: 5 });
+
+  const saveLimits = useMutation({
+    mutationFn: (vals: typeof form) => apiRequest("PUT", "/api/risk/limits", vals).then(r => r.json()),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/risk/dashboard"] }); setEditing(false); },
+  });
+
+  useEffect(() => {
+    if (dash?.limits) {
+      setForm({
+        dailyLossLimit: dash.limits.dailyLossLimit ?? 500,
+        maxDrawdownLimit: dash.limits.maxDrawdownLimit ?? 2000,
+        maxOpenPositions: dash.limits.maxOpenPositions ?? 5,
+      });
+    }
+  }, [dash?.limits]);
+
+  if (isLoading) return (
+    <div className="flex items-center justify-center py-20 text-muted-foreground gap-2">
+      <RefreshCw className="w-4 h-4 animate-spin" /> Loading risk data…
+    </div>
+  );
+
+  const RiskGauge = ({ label, current, limit, breached, percentUsed, barHue = "#3b82f6" }: any) => {
+    const pct = Math.min(100, percentUsed);
+    const barColor = breached ? "#ef4444" : pct > 70 ? "#f59e0b" : barHue;
+    return (
+      <div className={`rounded-xl border p-4 ${breached ? "border-destructive/50 bg-destructive/5" : "border-border bg-card/40"}`}>
+        <div className="flex items-center justify-between mb-2">
+          <p className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">{label}</p>
+          {breached && <span className="text-[9px] font-bold text-destructive bg-destructive/10 border border-destructive/20 rounded px-1.5 py-0.5">BREACHED</span>}
+        </div>
+        <p className={`text-xl font-bold mb-1 ${breached ? "text-destructive" : ""}`}>
+          {current}
+          {limit != null && <span className="text-xs text-muted-foreground font-normal"> / {limit}</span>}
+        </p>
+        <div className="h-1.5 bg-muted rounded-full overflow-hidden mt-2">
+          <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: barColor }} />
+        </div>
+        <p className="text-[10px] text-muted-foreground mt-1">{pct}% of limit used</p>
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-5">
+      {dash?.tradingPaused && (
+        <div className="flex items-start gap-3 p-4 rounded-xl bg-destructive/10 border border-destructive/30">
+          <PauseCircle className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
+          <div className="flex-1">
+            <p className="font-semibold text-destructive text-sm">Trading Paused</p>
+            <p className="text-xs text-muted-foreground mt-0.5">{dash.pauseReason || "Risk limit reached"}</p>
+          </div>
+          <Button size="sm" variant="outline" className="shrink-0 gap-1.5 text-xs" onClick={() => resume.mutate()} disabled={resume.isPending}>
+            <PlayCircle className="w-3.5 h-3.5" /> Resume
+          </Button>
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+        <RiskGauge
+          label="Daily P&L"
+          current={`${(dash?.daily?.pl ?? 0) >= 0 ? "+" : ""}$${Math.abs(dash?.daily?.pl ?? 0).toFixed(0)}`}
+          limit={`$${dash?.daily?.limit ?? 500} limit`}
+          breached={dash?.daily?.breached}
+          percentUsed={dash?.daily?.percentUsed ?? 0}
+          barHue="#ef4444"
+        />
+        <RiskGauge
+          label="Drawdown"
+          current={`$${(dash?.drawdown?.current ?? 0).toFixed(0)}`}
+          limit={`$${dash?.drawdown?.limit ?? 2000} max`}
+          breached={dash?.drawdown?.breached}
+          percentUsed={dash?.drawdown?.percentUsed ?? 0}
+          barHue="#f97316"
+        />
+        <RiskGauge
+          label="Open Positions"
+          current={dash?.positions?.open ?? 0}
+          limit={`${dash?.positions?.limit ?? 5} max`}
+          breached={dash?.positions?.breached}
+          percentUsed={dash?.positions?.open != null && dash?.positions?.limit
+            ? Math.round((dash.positions.open / dash.positions.limit) * 100) : 0}
+          barHue="#3b82f6"
+        />
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <div className="bg-card/40 border border-border rounded-xl p-4">
+          <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">Account Balance</p>
+          <p className="text-xl font-bold">${(dash?.balance ?? 10000).toFixed(2)}</p>
+          <p className="text-xs text-muted-foreground mt-0.5">Demo account</p>
+        </div>
+        <div className="bg-card/40 border border-border rounded-xl p-4">
+          <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">Open Exposure</p>
+          <p className="text-xl font-bold">{(dash?.positions?.totalLots ?? 0).toFixed(2)} lots</p>
+          <p className="text-xs text-muted-foreground mt-0.5">Total position size</p>
+        </div>
+      </div>
+
+      <div className="bg-card/40 border border-border rounded-xl p-4">
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="font-semibold text-sm flex items-center gap-2">
+            <Shield className="w-4 h-4 text-primary" /> Risk Limits
+          </h3>
+          <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => setEditing(!editing)}>
+            {editing ? <><X className="w-3 h-3" /> Cancel</> : "Edit Limits"}
+          </Button>
+        </div>
+
+        {editing ? (
+          <div className="space-y-3">
+            {[
+              { key: "dailyLossLimit", label: "Daily Loss Limit ($)", min: 50, max: 10000, step: 50 },
+              { key: "maxDrawdownLimit", label: "Max Drawdown Limit ($)", min: 100, max: 50000, step: 100 },
+              { key: "maxOpenPositions", label: "Max Open Positions", min: 1, max: 20, step: 1 },
+            ].map(({ key, label, min, max, step }) => (
+              <div key={key}>
+                <label className="text-[10px] text-muted-foreground uppercase tracking-wider">{label}</label>
+                <div className="flex items-center gap-2 mt-1">
+                  <input
+                    type="number" min={min} max={max} step={step}
+                    value={(form as any)[key]}
+                    onChange={e => setForm(f => ({ ...f, [key]: parseFloat(e.target.value) }))}
+                    className="flex-1 h-8 rounded-md border border-border bg-background px-3 text-sm"
+                  />
+                </div>
+              </div>
+            ))}
+            <Button className="w-full h-8 text-xs gap-1.5" onClick={() => saveLimits.mutate(form)} disabled={saveLimits.isPending}>
+              {saveLimits.isPending ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+              Save Limits
+            </Button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-3 gap-3 text-center">
+            <div>
+              <p className="text-[10px] text-muted-foreground">Daily Loss</p>
+              <p className="font-bold text-sm">${dash?.limits?.dailyLossLimit ?? 500}</p>
+            </div>
+            <div>
+              <p className="text-[10px] text-muted-foreground">Max Drawdown</p>
+              <p className="font-bold text-sm">${dash?.limits?.maxDrawdownLimit ?? 2000}</p>
+            </div>
+            <div>
+              <p className="text-[10px] text-muted-foreground">Max Positions</p>
+              <p className="font-bold text-sm">{dash?.limits?.maxOpenPositions ?? 5}</p>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ─── Main page ────────────────────────────────────────────────────────────────
 
 export default function Analytics() {
@@ -604,11 +775,11 @@ export default function Analytics() {
           </motion.h1>
           <div className="flex items-center gap-2">
             <div className="flex bg-muted/50 rounded-lg p-1 overflow-x-auto">
-              {["overview", "backtest", "correlation", "sessions", "leaderboard"].map(tab => (
+              {["overview", "risk", "backtest", "correlation", "sessions", "leaderboard"].map(tab => (
                 <button key={tab} data-testid={`tab-${tab}`}
                   className={`px-2 md:px-4 py-1.5 rounded-md text-[10px] md:text-xs font-semibold transition-all capitalize whitespace-nowrap ${activeTab === tab ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
                   onClick={() => setActiveTab(tab)}
-                >{tab}</button>
+                >{tab === "risk" ? "⚠ Risk" : tab}</button>
               ))}
             </div>
             <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs shrink-0" onClick={() => window.open("/api/export/analytics", "_blank")} data-testid="button-export-analytics">
@@ -777,6 +948,12 @@ export default function Analytics() {
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4 md:space-y-6">
                 <MarketSessionClock />
                 <SessionHeatmap history={history} />
+              </motion.div>
+            )}
+
+            {activeTab === "risk" && (
+              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+                <RiskDashboard />
               </motion.div>
             )}
 

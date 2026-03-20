@@ -385,7 +385,7 @@ async function callPerplexity(apiKey: string, prompt: string): Promise<any> {
 
 // ─── Dispatch ─────────────────────────────────────────────────────────────────
 
-async function callAiProvider(
+export async function callAiProvider(
   provider: string,
   settings: Record<string, any>,
   prompt: string

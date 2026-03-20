@@ -1,7 +1,7 @@
 # TradeAI Terminal
 
 ## Overview
-Full-stack autonomous AI trading terminal. Multi-broker execution, 5 AI providers, live market data, economic calendar, trading education, and comprehensive analytics.
+Full-stack autonomous AI trading terminal with adaptive AI learning, multi-broker execution, 5 AI providers, WebSocket live prices, risk management, economic calendar, analytics, education, and trade journaling.
 
 ## Architecture
 - **Frontend**: React + TypeScript + Vite + Wouter + Tailwind CSS + Framer Motion + Recharts
@@ -9,67 +9,98 @@ Full-stack autonomous AI trading terminal. Multi-broker execution, 5 AI provider
 - **Database**: PostgreSQL + Drizzle ORM
 - **Sessions**: PostgreSQL-backed sessions via connect-pg-simple (persistent across restarts)
 - **Auth**: bcrypt password hashing (12 rounds) with legacy plain-text auto-upgrade on login
+- **Real-time**: WebSocket price feed at `/ws/prices` (3s broadcast interval)
 
 ## Key Features
-- **Trading Terminal**: TradingView widgets, live price feed (Yahoo Finance), multi-timeframe charts
-- **Multi-broker**: MT5 JSON bridge, OANDA, IBKR, Demo ($100K virtual account)
-- **5 AI Providers**: OpenAI, Claude, Gemini, Groq, Perplexity — live API key testing
-- **AI Signals**: Auto-generated signals saved to DB with history; multi-timeframe (H1/H4/D1) via Twelve Data
+
+### AI System
+- **5 AI Providers**: OpenAI, Claude, Gemini, Groq, Perplexity — per-user API key management
+- **AI Knowledge Base**: 24 expert lessons seeded at startup (entry patterns, risk rules, pair behavior, psychology, market mechanics). Lessons are injected into AI signal prompts to enhance quality
+- **AI Learning**: After each trade closes, AI generates a post-trade review → extracts a lesson → stores it in the knowledge base. The AI progressively improves with each trade
+- **AI Trade Reviews**: Auto-generated after every closed position — grade (A+ to F), strengths, improvements, mistake type classification, lesson extracted
+- **AI Weekly Report**: On-demand AI coach report covering last 7 days of trading
+- **AI Signals**: Signals stored to DB with history; injected knowledge makes signals expert-grade
+
+### Risk Management
+- **Risk Dashboard**: Real-time gauges for daily P&L vs limit, max drawdown, open position count
+- **Configurable Limits**: Per-user daily loss limit, max drawdown, max open positions, max lot size
+- **Auto-pause**: Trading pauses automatically when limits are breached
+- **Manual Resume**: Users can manually resume trading after reviewing the breach
+
+### Analytics (6 tabs)
+- **Overview**: Equity curve, win rate, profit factor, drawdown, streak tracking (current/best/worst)
+- **Risk**: Live risk dashboard with gauges and limit editor
+- **Backtest**: Real OHLCV from Twelve Data; EMA/RSI signals; equity curve + drawdown
+- **Correlation**: Matrix of forex pair correlations (light/dark mode compatible)
+- **Sessions**: Live market session clock (Sydney/Tokyo/London/NY with countdown) + heatmap
+- **Leaderboard**: Single-query SQL aggregation (no N+1)
+
+### Trading Terminal
+- TradingView widgets, live price feed, multi-timeframe charts
+- Multi-broker: MT5 JSON bridge, OANDA, IBKR, Demo ($10K virtual)
+- Auto-trade worker (60s interval), trailing stop support
+
+### Other
 - **Strategy Builder**: Risk %, max positions, R:R ratio, auto-trade toggle
-- **Backtesting Engine**: Real OHLCV candles from Twelve Data; EMA/RSI signals; 3 strategies; equity curve + drawdown
-- **Analytics**: Equity curve, drawdown, Monte Carlo simulation, leaderboard; **correlation matrix**, **session heatmap**, CSV export
-- **Economic Calendar**: Live economic events via external calendar API
-- **Price Alerts**: Real-time watcher every 30s, notifications system
+- **Economic Calendar**: Live economic events
+- **Price Alerts**: Real-time watcher every 30s, in-app notifications
 - **News Feed**: Live forex news
-- **Trading Journal**: Paper and live trade logging with P&L tracking, equity curve, emotion tracking; **P&L calendar heatmap**; **CSV export**
-- **Strategy Marketplace**: Publish, vote, copy community strategies; /marketplace page
-- **Public Profile / Shareable Card**: `/profile/:username` — public stats card with share button
-- **Email Notifications**: Per-user SMTP config (or server env vars) for trade alert emails
-- **TradingView Webhook**: `/api/webhook/tradingview` — receive TV alerts into signals system
-- **Pip/lot engine**: `server/pips.ts` — 25+ symbol configs; correct XAUUSD pip values
-- **Watchlist**: Per-user DB-synced watchlist
-- **Learning Library**: 35+ structured lessons (Beginner → Expert) with collapsible subtopics, progress tracking, and 8+ quizzes
-- **Dark/Light Mode**: Toggle in TopBar, persisted to localStorage + server settings
-- **PWA**: manifest.json, install prompt for iOS/Android/Desktop
-- **Onboarding Wizard**: 5-step enforced wizard, skippable for existing users
-- **Keyboard Shortcuts**: 20+ shortcuts across Trading, Charts, Navigation, UI
+- **Trading Journal**: Paper + live logs, P&L calendar heatmap, CSV export
+- **Strategy Marketplace**: Publish, vote, copy community strategies
+- **Public Profile**: `/profile/:username` — shareable performance card
+- **Email Notifications**: Per-user SMTP config or server env vars
+- **TradingView Webhook**: `/api/webhook/tradingview`
+- **Learning Library**: 35+ structured lessons with quizzes
+- **Keyboard Shortcuts**: G/A/J/M/N/L/D and more
+- **Dark/Light Mode**: CSS `html.light` class override
+- **PWA**: manifest.json, install prompt
 
 ## Pages
-- `/` — Trading Terminal (Dashboard)
+- `/` — Trading Terminal
 - `/analysis` — Technical Analysis
 - `/strategy` — Strategy Builder
-- `/analytics` — Performance Analytics (+ correlation matrix, session heatmap, backtest, leaderboard, CSV)
+- `/analytics` — Analytics (overview + risk + backtest + correlation + sessions + leaderboard)
+- `/ai` — AI Advisor (signals + knowledge brain + trade reviews + weekly report)
 - `/calendar` — Economic Calendar
 - `/alerts` — Price Alerts
 - `/news` — News Feed
-- `/ai` — AI Advisor
 - `/learn` — Trading Education Library
-- `/journal` — Trade Journal (paper + live) with P&L heatmap + CSV export
-- `/marketplace` — Strategy Marketplace (publish, vote, copy)
-- `/profile/:username` — Public shareable performance card
-- `/settings` — Settings & integrations (AI keys, broker, email SMTP, MT5 bridge, TV webhook)
+- `/journal` — Trade Journal
+- `/marketplace` — Strategy Marketplace
+- `/profile/:username` — Public performance card
+- `/settings` — Settings (AI keys, broker, email, MT5, risk limits)
 
 ## Database Tables
 - `users` — Auth with bcrypt-hashed passwords
-- `session` — Persistent sessions (connect-pg-simple)
+- `session` — Persistent sessions
 - `strategies` — Per-user trading strategies
-- `positions` — Open/closed trading positions
-- `ai_signals` — AI-generated signals history
-- `user_settings` — Per-user settings, API keys, onboarding status
-- `price_alerts` — Price alert rules per user
-- `notifications` — In-app notification history
+- `positions` — Open/closed positions
+- `ai_signals` — AI signal history
+- `user_settings` — API keys, onboarding, theme, SMTP
+- `price_alerts` — Price alert rules
+- `notifications` — In-app notifications
 - `watchlist` — Per-user saved symbols
-- `trade_journal` — Manual/paper trade logs with P&L
+- `trade_journal` — Manual trade logs
+- `strategy_marketplace` — Community strategies
+- `marketplace_votes` — Strategy votes
+- `ai_knowledge` — Expert lessons + AI-learned patterns (seeded on startup)
+- `trade_reviews` — AI post-trade analysis per closed position
+- `risk_limits` — Per-user risk configuration
 
-## Security
-- Passwords: bcrypt (12 rounds) — auto-upgrades legacy plain-text on login
-- Sessions: PostgreSQL-backed, 30-day expiry, survives server restarts
-- All API keys encrypted in user_settings table
+## Server Modules
+- `server/ai-engine.ts` — Multi-provider AI signal generation + expert knowledge prompt
+- `server/ai-knowledge.ts` — Knowledge base seeding, trade review generation, weekly reports
+- `server/risk.ts` — Risk dashboard computation, limit enforcement, auto-pause
+- `server/ws.ts` — WebSocket price feed (3s broadcast to subscribers)
+- `server/pips.ts` — Pip/lot calculations for 25+ symbols
+- `server/backtest.ts` — Backtesting engine (Twelve Data OHLCV)
+- `server/email.ts` — Nodemailer email notifications
+- `server/brokers/mt5.ts` — MT5 JSON bridge
 
 ## Dev Notes
 - Port 5000 (only unblocked port)
-- Auto-trade worker: checks every 60s
-- Alert watcher: checks every 30s
-- TWELVE_DATA_API_KEY available in env
-- Dark mode: CSS `html.light` class override (`:root` is dark by default)
-- Session gate: localStorage `tradeai_onboarded` is fast-path, server is secondary
+- WebSocket at `/ws/prices` — subscribe with `{ type: "subscribe", symbols: [...] }`
+- Auto-trade worker: 60s interval
+- Alert watcher: 30s interval
+- Knowledge base seeded on first startup (24 expert lessons)
+- TWELVE_DATA_API_KEY available in env for backtesting
