@@ -5,7 +5,7 @@ import {
   CheckCircle2, XCircle, Loader2, Wifi, Eye, EyeOff,
   PlugZap, Monitor, CandlestickChart, Building2, Server,
   AlertCircle, Bot, LineChart, User, RefreshCw, Radio, BarChart2,
-  Mail, Send, Link2, Copy,
+  Mail, Send, Link2, Copy, Smartphone,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -13,6 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useState, useEffect } from "react";
+import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { useToast } from "@/hooks/use-toast";
 import { useSettings, useSaveSettings, useMarketStatus } from "@/hooks/useApi";
 import { useAuth } from "@/hooks/useAuth";
@@ -64,6 +65,10 @@ export default function Settings() {
   const [brokerBalance, setBrokerBalance] = useState("");
   const [balanceSaving, setBalanceSaving] = useState(false);
   const [showBrokerPass, setShowBrokerPass] = useState(false);
+
+  // Push notifications
+  const push = usePushNotifications();
+  const [pushTestDone, setPushTestDone] = useState(false);
 
   // Preferences
   const [notifications, setNotifications] = useState(true);
@@ -745,6 +750,84 @@ export default function Settings() {
                     {saveSettings.isPending ? "Saving..." : "Save Settings"}
                   </Button>
                 </div>
+              </motion.div>
+            </div>
+
+            {/* ━━━━ PUSH NOTIFICATIONS ━━━━ */}
+            <div>
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3 px-1">Mobile &amp; Browser Push Alerts</p>
+              <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.23 }}
+                className="bg-card/50 border border-border rounded-xl p-5 space-y-4">
+                <div className="flex items-start gap-3">
+                  <div className="p-2 rounded-lg bg-primary/10 mt-0.5">
+                    <Smartphone className="w-4 h-4 text-primary" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold">10-Minute Trade Digest</p>
+                    <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
+                      Every 10 minutes a summary of closed trades (wins / losses / net P&amp;L) is pushed directly to your phone or browser. Works on Android Chrome, iOS Safari 16.4+, and all desktop browsers.
+                    </p>
+                  </div>
+                </div>
+
+                {push.state === "unsupported" && (
+                  <div className="flex items-center gap-2 text-xs text-yellow-400 bg-yellow-400/10 rounded-lg px-3 py-2">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    Push notifications are not supported in this browser. Try Chrome or Firefox.
+                  </div>
+                )}
+                {push.state === "denied" && (
+                  <div className="flex items-center gap-2 text-xs text-red-400 bg-red-400/10 rounded-lg px-3 py-2">
+                    <XCircle className="w-3.5 h-3.5 shrink-0" />
+                    Notifications blocked. Open your browser site settings and allow notifications for this site, then reload.
+                  </div>
+                )}
+                {push.error && (
+                  <p className="text-xs text-red-400 flex items-center gap-1.5">
+                    <XCircle className="w-3.5 h-3.5" />{push.error}
+                  </p>
+                )}
+
+                {push.state !== "unsupported" && (
+                  <div className="flex items-center justify-between py-1">
+                    <div>
+                      <p className="text-sm font-medium">Enable Push Alerts</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {push.state === "subscribed" ? "🟢 Active — digest sends every 10 min" : "Off — tap to enable"}
+                      </p>
+                    </div>
+                    {push.state === "loading" ? (
+                      <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+                    ) : (
+                      <Switch
+                        checked={push.state === "subscribed"}
+                        onCheckedChange={async (on) => { on ? push.subscribe() : push.unsubscribe(); }}
+                        data-testid="switch-push-notifications"
+                        disabled={push.state === "denied" || push.state === "unsupported"}
+                      />
+                    )}
+                  </div>
+                )}
+
+                {push.state === "subscribed" && (
+                  <Button
+                    variant="outline"
+                    className="w-full gap-2 text-xs"
+                    data-testid="button-test-push"
+                    disabled={pushTestDone}
+                    onClick={async () => {
+                      await push.sendTest();
+                      setPushTestDone(true);
+                      setTimeout(() => setPushTestDone(false), 5000);
+                    }}
+                  >
+                    {pushTestDone ? (
+                      <><CheckCircle2 className="w-3.5 h-3.5 text-green-400" /> Notification sent to your device!</>
+                    ) : (
+                      <><Send className="w-3.5 h-3.5" /> Send Test Notification</>
+                    )}
+                  </Button>
+                )}
               </motion.div>
             </div>
 

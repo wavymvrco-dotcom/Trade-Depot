@@ -123,16 +123,6 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     const { symbol } = req.body;
     const signal = await generateAiSignal(userId, symbol);
     res.json(signal);
-    // Push notification for new high-confidence signal
-    if (signal && (signal.confidence ?? 0) >= 75) {
-      const dir = signal.direction === "BUY" ? "📈" : "📉";
-      sendPushToUser(userId, {
-        title: `${dir} AI Signal — ${signal.symbol}`,
-        body: `${signal.direction} · Confidence ${signal.confidence}% · Entry ${signal.entryPrice}`,
-        tag: "signal",
-        data: { url: "/" },
-      }).catch(() => {});
-    }
   });
 
   // ── Strategy momentum forecast ──────────────────────────────────────────────
@@ -312,17 +302,6 @@ Respond ONLY with this JSON:
       const position = await storage.closePosition(id, closePrice, profit);
       if (!position) return res.status(404).json({ message: "Position not found" });
       res.json(position);
-      // Send push notification for trade close
-      if (position) {
-        const pl = position.profit ?? 0;
-        const emoji = pl >= 0 ? "✅" : "❌";
-        sendPushToUser(userId, {
-          title: `${emoji} Trade Closed — ${position.symbol}`,
-          body: `${position.type.toUpperCase()} closed at ${closePrice} · P&L: ${pl >= 0 ? "+" : ""}$${pl.toFixed(2)}`,
-          tag: "trade-close",
-          data: { url: "/journal" },
-        }).catch(() => {});
-      }
       // Fire AI trade review asynchronously (non-blocking)
       if (position) {
         generateTradeReview({
