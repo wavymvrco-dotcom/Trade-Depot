@@ -1,10 +1,11 @@
+import React from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   BarChart2, TrendingUp, TrendingDown, Trophy, Target, RefreshCw,
   Award, Percent, DollarSign, Activity, AlertTriangle, Users, Copy, Check, X, Download, Grid3x3, Clock,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/queryClient";
 import { cn } from "@/lib/utils";
@@ -33,6 +34,9 @@ function computeEquityCurve(history: Position[]) {
 
 function computeMetrics(history: Position[]) {
   if (history.length === 0) return null;
+  const sorted = [...history].sort((a, b) =>
+    new Date(a.closedAt!).getTime() - new Date(b.closedAt!).getTime()
+  );
   const wins = history.filter(p => p.profit > 0);
   const losses = history.filter(p => p.profit <= 0);
   const totalWin = wins.reduce((s, p) => s + p.profit, 0);
@@ -50,7 +54,45 @@ function computeMetrics(history: Position[]) {
     if (dd > maxDD) maxDD = dd;
   }
   const maxDrawdownPct = parseFloat(((maxDD / peak) * 100).toFixed(1));
-  return { winRate, profitFactor, avgWin, avgLoss, maxDrawdownPct, wins: wins.length, losses: losses.length };
+
+  // Streak calculation
+  let currentStreak = 0, bestWinStreak = 0, worstLossStreak = 0;
+  let runStreak = 0;
+  let lastWin: boolean | null = null;
+  for (const p of sorted) {
+    const isWin = (p.profit || 0) > 0;
+    if (lastWin === null || lastWin === isWin) {
+      runStreak++;
+    } else {
+      runStreak = 1;
+    }
+    lastWin = isWin;
+    if (isWin) bestWinStreak = Math.max(bestWinStreak, runStreak);
+    else worstLossStreak = Math.max(worstLossStreak, runStreak);
+  }
+  // Current streak
+  if (sorted.length > 0) {
+    const lastIsWin = (sorted[sorted.length - 1]?.profit || 0) > 0;
+    let streak = 0;
+    for (let i = sorted.length - 1; i >= 0; i--) {
+      const isWin = (sorted[i].profit || 0) > 0;
+      if (isWin !== lastIsWin) break;
+      streak++;
+    }
+    currentStreak = lastIsWin ? streak : -streak;
+  }
+
+  const bestTrade = history.reduce((b, p) => p.profit > b.profit ? p : b, history[0]);
+  const worstTrade = history.reduce((b, p) => p.profit < b.profit ? p : b, history[0]);
+
+  return {
+    winRate, profitFactor, avgWin, avgLoss, maxDrawdownPct,
+    wins: wins.length, losses: losses.length,
+    currentStreak, bestWinStreak, worstLossStreak,
+    bestTrade: bestTrade?.profit ?? 0,
+    worstTrade: worstTrade?.profit ?? 0,
+    totalPL: parseFloat((totalWin - totalLoss).toFixed(2)),
+  };
 }
 
 function computeBySymbol(history: Position[]) {
@@ -96,13 +138,12 @@ function CorrelationMatrix() {
     [-0.84, -0.76,  0.64, -0.68,  0.68, -0.68,  1.00, -0.70],
     [ 0.74,  0.95, -0.42,  0.64, -0.52,  0.58, -0.70,  1.00],
   ];
-  const getColor = (v: number) => {
-    return v === 1 ? "bg-primary/20 text-primary" : v > 0 ? "bg-green-500 text-white" : "bg-red-500 text-white";
-  };
-  const getOpacity = (v: number) => {
+  const getCellStyle = (v: number): React.CSSProperties => {
     const abs = Math.abs(v);
-    if (v === 1) return "opacity-20";
-    return abs > 0.8 ? "opacity-90" : abs > 0.6 ? "opacity-70" : abs > 0.4 ? "opacity-50" : abs > 0.2 ? "opacity-30" : "opacity-15";
+    const opacity = v === 1 ? 0.15 : abs > 0.8 ? 0.85 : abs > 0.6 ? 0.65 : abs > 0.4 ? 0.45 : abs > 0.2 ? 0.25 : 0.12;
+    if (v === 1) return { background: `hsl(var(--primary) / ${opacity})`, color: "hsl(var(--primary))" };
+    const rgb = v > 0 ? "34,197,94" : "239,68,68";
+    return { background: `rgba(${rgb},${opacity})`, color: abs > 0.4 ? (v > 0 ? "#16a34a" : "#dc2626") : "hsl(var(--foreground))" };
   };
 
   return (
@@ -120,11 +161,11 @@ function CorrelationMatrix() {
           <tbody>
             {PAIRS.map((rowP, ri) => (
               <tr key={rowP}>
-                <td className="text-[9px] text-muted-foreground text-left pr-2 font-mono">{rowP.slice(0, 6)}</td>
+                <td className="text-[9px] text-muted-foreground text-left pr-2 font-mono whitespace-nowrap">{rowP}</td>
                 {PAIRS.map((_, ci) => {
                   const v = CORR[ri][ci];
                   return (
-                    <td key={ci} className={`w-14 h-8 rounded text-[10px] font-bold transition-all ${getColor(v)} ${getOpacity(v)}`}>
+                    <td key={ci} style={getCellStyle(v)} className="w-14 h-8 rounded text-[10px] font-bold transition-all">
                       {v.toFixed(2)}
                     </td>
                   );
@@ -138,6 +179,70 @@ function CorrelationMatrix() {
         <div className="flex items-center gap-1"><div className="w-4 h-3 rounded bg-green-500/80" /> Positive</div>
         <div className="flex items-center gap-1"><div className="w-4 h-3 rounded bg-red-500/80" /> Negative</div>
         <div className="ml-auto">Annual average correlations</div>
+      </div>
+    </div>
+  );
+}
+
+// Live market session clock
+function MarketSessionClock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const SESSIONS = [
+    { name: "Sydney",   color: "#10b981", open: 21, close: 6  },
+    { name: "Tokyo",    color: "#3b82f6", open: 23, close: 8  },
+    { name: "London",   color: "#f59e0b", open: 7,  close: 16 },
+    { name: "New York", color: "#ef4444", open: 12, close: 21 },
+  ];
+
+  const utcHour = now.getUTCHours() + now.getUTCMinutes() / 60;
+  const isOpen = (open: number, close: number) => {
+    if (open < close) return utcHour >= open && utcHour < close;
+    return utcHour >= open || utcHour < close;
+  };
+  const minsToChange = (open: number, close: number) => {
+    const active = isOpen(open, close);
+    const target = active ? close : open;
+    let diff = (target - utcHour + 24) % 24;
+    return Math.round(diff * 60);
+  };
+
+  return (
+    <div className="bg-card/40 border border-border rounded-xl p-4 md:p-5">
+      <h3 className="font-semibold text-sm mb-4 flex items-center gap-2">
+        <Clock className="w-4 h-4 text-primary" /> Live Market Sessions
+        <span className="ml-auto text-xs text-muted-foreground font-mono">
+          {now.toUTCString().replace("GMT", "UTC").split(" ").slice(-2).join(" ")}
+        </span>
+      </h3>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        {SESSIONS.map(s => {
+          const open = isOpen(s.open, s.close);
+          const mins = minsToChange(s.open, s.close);
+          const hrs = Math.floor(mins / 60);
+          const m = mins % 60;
+          return (
+            <div key={s.name} className={`rounded-lg border p-3 transition-all ${open ? "border-border bg-card/60" : "border-border/40 bg-card/20 opacity-60"}`}>
+              <div className="flex items-center gap-2 mb-2">
+                <div className={`w-2 h-2 rounded-full ${open ? "animate-pulse" : "opacity-30"}`} style={{ background: s.color }} />
+                <span className="font-semibold text-xs">{s.name}</span>
+                <span className={`ml-auto text-[10px] font-bold ${open ? "text-green-500" : "text-muted-foreground"}`}>
+                  {open ? "OPEN" : "CLOSED"}
+                </span>
+              </div>
+              <p className="text-[10px] text-muted-foreground">
+                {open ? `Closes in ${hrs}h ${m}m` : `Opens in ${hrs}h ${m}m`}
+              </p>
+              <p className="text-[10px] text-muted-foreground/60 mt-0.5">
+                {String(s.open).padStart(2,"0")}:00–{String(s.close).padStart(2,"0")}:00 UTC
+              </p>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -485,9 +590,9 @@ export default function Analytics() {
 
   const [activeTab, setActiveTab] = useState("overview");
 
-  const equityCurve = computeEquityCurve(history);
-  const metrics = computeMetrics(history);
-  const bySymbol = computeBySymbol(history);
+  const equityCurve = useMemo(() => computeEquityCurve(history), [history]);
+  const metrics = useMemo(() => computeMetrics(history), [history]);
+  const bySymbol = useMemo(() => computeBySymbol(history), [history]);
 
   return (
     <AppLayout>
@@ -530,6 +635,33 @@ export default function Analytics() {
                       <StatCard icon={TrendingUp} label="Profit Factor" value={metrics?.profitFactor ?? "—"} color={metrics?.profitFactor && metrics.profitFactor >= 1.5 ? "text-green-500" : "text-orange-400"} sub="Gross win / gross loss" />
                       <StatCard icon={AlertTriangle} label="Max Drawdown" value={`${metrics?.maxDrawdownPct}%`} color={metrics?.maxDrawdownPct && metrics.maxDrawdownPct > 10 ? "text-destructive" : "text-orange-400"} sub="Peak-to-trough" />
                       <StatCard icon={DollarSign} label="Avg Win vs Loss" value={`$${metrics?.avgWin}`} sub={`Avg loss: $${metrics?.avgLoss}`} color="text-primary" />
+                    </div>
+
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+                      <StatCard icon={Activity}
+                        label="Current Streak"
+                        value={metrics?.currentStreak === 0 ? "—" : `${Math.abs(metrics?.currentStreak ?? 0)}x ${(metrics?.currentStreak ?? 0) > 0 ? "W" : "L"}`}
+                        color={(metrics?.currentStreak ?? 0) > 0 ? "text-green-500" : (metrics?.currentStreak ?? 0) < 0 ? "text-destructive" : "text-foreground"}
+                        sub={(metrics?.currentStreak ?? 0) > 0 ? "Keep it going!" : (metrics?.currentStreak ?? 0) < 0 ? "Break the losing run" : "No active streak"}
+                      />
+                      <StatCard icon={Trophy}
+                        label="Best Win Streak"
+                        value={`${metrics?.bestWinStreak ?? 0} trades`}
+                        color="text-green-500"
+                        sub="Consecutive wins"
+                      />
+                      <StatCard icon={TrendingDown}
+                        label="Max Loss Streak"
+                        value={`${metrics?.worstLossStreak ?? 0} trades`}
+                        color="text-destructive"
+                        sub="Consecutive losses"
+                      />
+                      <StatCard icon={DollarSign}
+                        label="Best / Worst Trade"
+                        value={`+$${(metrics?.bestTrade ?? 0).toFixed(0)}`}
+                        color="text-green-500"
+                        sub={`Worst: -$${Math.abs(metrics?.worstTrade ?? 0).toFixed(0)}`}
+                      />
                     </div>
 
                     <div className="bg-card/40 border border-border rounded-xl p-4 md:p-5">
@@ -642,7 +774,8 @@ export default function Analytics() {
             )}
 
             {activeTab === "sessions" && (
-              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
+              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4 md:space-y-6">
+                <MarketSessionClock />
                 <SessionHeatmap history={history} />
               </motion.div>
             )}

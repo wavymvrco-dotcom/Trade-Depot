@@ -204,15 +204,27 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getLeaderboard() {
-    const allUsers = await this.getAllUsers();
-    const results = await Promise.all(allUsers.map(async (u) => {
-      const closed = await this.getClosedPositions(u.id);
-      const totalPL = closed.reduce((s, p) => s + (p.profit || 0), 0);
-      const wins = closed.filter(p => p.profit > 0).length;
-      const winRate = closed.length > 0 ? Math.round((wins / closed.length) * 100) : 0;
-      return { userId: u.id, username: u.username, totalPL: parseFloat(totalPL.toFixed(2)), trades: closed.length, winRate };
+    const rows = await db.execute(sql`
+      SELECT
+        u.id as "userId",
+        u.username,
+        COALESCE(SUM(p.profit), 0)::float AS "totalPL",
+        COUNT(p.id)::int AS trades,
+        CASE WHEN COUNT(p.id) = 0 THEN 0
+          ELSE ROUND((COUNT(CASE WHEN p.profit > 0 THEN 1 END)::numeric / NULLIF(COUNT(p.id), 0)) * 100)::int
+        END AS "winRate"
+      FROM users u
+      LEFT JOIN positions p ON p.user_id = u.id AND p.status = 'closed'
+      GROUP BY u.id, u.username
+      ORDER BY "totalPL" DESC
+    `);
+    return (rows.rows as any[]).map(r => ({
+      userId: r.userId,
+      username: r.username,
+      totalPL: parseFloat(parseFloat(r.totalPL).toFixed(2)),
+      trades: parseInt(r.trades) || 0,
+      winRate: parseInt(r.winRate) || 0,
     }));
-    return results.sort((a, b) => b.totalPL - a.totalPL);
   }
 
   async getWatchlist(userId: string) {
