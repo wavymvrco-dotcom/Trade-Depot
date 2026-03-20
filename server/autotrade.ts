@@ -2,28 +2,14 @@ import { storage } from "./storage";
 import { generateAiSignal } from "./ai-engine";
 import { fetchLivePrices } from "./marketdata";
 import { placeOandaOrder, closeOandaTrade } from "./brokers/oanda";
+import { calcProfit as sharedCalcProfit, getSymbolConfig } from "./pips";
 
 let running = false;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function pipSize(symbol: string) {
-  if (symbol.startsWith("XAU") || symbol.startsWith("XAG")) return 0.01;
-  return symbol.includes("JPY") ? 0.01 : 0.0001;
-}
-
-function pipDollarValue(symbol: string, lots: number) {
-  if (symbol.startsWith("XAU") || symbol.startsWith("XAG")) return 1 * lots;
-  const base = symbol.includes("JPY") ? 7 : 10;
-  return base * lots;
-}
-
 function calcProfit(type: string, entryPrice: number, exitPrice: number, symbol: string, lots: number) {
-  const pip = pipSize(symbol);
-  const pips = type === "BUY"
-    ? (exitPrice - entryPrice) / pip
-    : (entryPrice - exitPrice) / pip;
-  return parseFloat((pips * pipDollarValue(symbol, lots)).toFixed(2));
+  return sharedCalcProfit(type, entryPrice, exitPrice, symbol, lots);
 }
 
 // ─── Smart Trailing Stop ──────────────────────────────────────────────────────
@@ -169,8 +155,12 @@ async function runAutoTradePass() {
           await storage.updateSignalStatus(pending.id, "executed");
           const entryPrice = pending.entryPrice || prices[pending.symbol]?.bid || 1;
           const accountSize = (strategy as any).accountSize || 10000;
-          const riskPct = strategy.riskPercent || 2;
-          const lots = Math.max(0.01, parseFloat(((accountSize * (riskPct / 100)) / 1000).toFixed(2)));
+          const riskPct = parseFloat(String(strategy.riskPercent || "2")) || 2;
+          const slPips = pending.stopLoss
+            ? Math.round(Math.abs(entryPrice - pending.stopLoss) / getSymbolConfig(pending.symbol).pipSize)
+            : getSymbolConfig(pending.symbol).minSL * 2;
+          const riskUSD = accountSize * (riskPct / 100);
+          const lots = parseFloat(Math.max(0.01, Math.min(10, riskUSD / Math.max(1, slPips * getSymbolConfig(pending.symbol).pipValue))).toFixed(2));
           const tradeType = pending.action.includes("BUY") ? "BUY" : "SELL";
 
           // ── Execute on real broker if OANDA ────────────────────────────────
