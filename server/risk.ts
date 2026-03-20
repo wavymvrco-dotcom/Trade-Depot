@@ -1,8 +1,12 @@
 import { db } from "./db";
-import { riskLimits, positions } from "@shared/schema";
+import { riskLimits, positions, userSettings } from "@shared/schema";
 import { eq, and, gte, sql } from "drizzle-orm";
 
-const STARTING_BALANCE = 10000;
+async function getUserStartingBalance(userId: string): Promise<number> {
+  const [settings] = await db.select({ brokerBalance: userSettings.brokerBalance })
+    .from(userSettings).where(eq(userSettings.userId, userId));
+  return settings?.brokerBalance ? parseFloat(String(settings.brokerBalance)) : 10000;
+}
 
 // ─── Get or create risk limits for user ───────────────────────────────────────
 export async function getRiskLimits(userId: string) {
@@ -25,6 +29,7 @@ export async function updateRiskLimits(userId: string, updates: Partial<typeof r
 // ─── Compute real-time risk dashboard data ────────────────────────────────────
 export async function getRiskDashboard(userId: string) {
   const limits = await getRiskLimits(userId);
+  const STARTING_BALANCE = await getUserStartingBalance(userId);
 
   // Today's P&L from closed positions
   const todayStart = new Date();
@@ -88,6 +93,7 @@ export async function getRiskDashboard(userId: string) {
 
   return {
     limits,
+    startingBalance: STARTING_BALANCE,
     daily: {
       pl: parseFloat(dailyPL.toFixed(2)),
       limit: limits.dailyLossLimit,

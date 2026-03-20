@@ -20,20 +20,18 @@ import type { Position, Strategy } from "@shared/schema";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 
-const STARTING_BALANCE = 10_000;
-
-function computeEquityCurve(history: Position[]) {
+function computeEquityCurve(history: Position[], startingBalance: number) {
   const sorted = [...history].sort((a, b) =>
     new Date(a.closedAt!).getTime() - new Date(b.closedAt!).getTime()
   );
-  let balance = STARTING_BALANCE;
+  let balance = startingBalance;
   return sorted.map((p, i) => {
     balance += p.profit || 0;
     return { trade: i + 1, balance: parseFloat(balance.toFixed(2)), pl: p.profit || 0 };
   });
 }
 
-function computeMetrics(history: Position[]) {
+function computeMetrics(history: Position[], startingBalance: number) {
   if (history.length === 0) return null;
   const sorted = [...history].sort((a, b) =>
     new Date(a.closedAt!).getTime() - new Date(b.closedAt!).getTime()
@@ -46,8 +44,8 @@ function computeMetrics(history: Position[]) {
   const winRate = parseFloat(((wins.length / history.length) * 100).toFixed(1));
   const avgWin = wins.length > 0 ? parseFloat((totalWin / wins.length).toFixed(2)) : 0;
   const avgLoss = losses.length > 0 ? parseFloat((totalLoss / losses.length).toFixed(2)) : 0;
-  const curve = computeEquityCurve(history);
-  let peak = STARTING_BALANCE;
+  const curve = computeEquityCurve(history, startingBalance);
+  let peak = startingBalance;
   let maxDD = 0;
   for (const pt of curve) {
     if (pt.balance > peak) peak = pt.balance;
@@ -686,8 +684,8 @@ function RiskDashboard() {
       <div className="grid grid-cols-2 gap-3">
         <div className="bg-card/40 border border-border rounded-xl p-4">
           <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">Account Balance</p>
-          <p className="text-xl font-bold">${(dash?.balance ?? 10000).toFixed(2)}</p>
-          <p className="text-xs text-muted-foreground mt-0.5">Demo account</p>
+          <p className="text-xl font-bold">${(dash?.balance ?? startingBalance).toFixed(2)}</p>
+          <p className="text-xs text-muted-foreground mt-0.5">Starting: ${(dash?.startingBalance ?? startingBalance).toLocaleString()}</p>
         </div>
         <div className="bg-card/40 border border-border rounded-xl p-4">
           <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">Open Exposure</p>
@@ -759,10 +757,17 @@ export default function Analytics() {
   const history = rawHistory as Position[];
   const strategy = rawStrategy as Strategy | null | undefined;
 
+  const { data: riskDash } = useQuery<any>({
+    queryKey: ["/api/risk/dashboard"],
+    queryFn: () => apiRequest("GET", "/api/risk/dashboard").then(r => r.json()),
+    staleTime: 30000,
+  });
+  const startingBalance: number = riskDash?.startingBalance ?? 10000;
+
   const [activeTab, setActiveTab] = useState("overview");
 
-  const equityCurve = useMemo(() => computeEquityCurve(history), [history]);
-  const metrics = useMemo(() => computeMetrics(history), [history]);
+  const equityCurve = useMemo(() => computeEquityCurve(history, startingBalance), [history, startingBalance]);
+  const metrics = useMemo(() => computeMetrics(history, startingBalance), [history, startingBalance]);
   const bySymbol = useMemo(() => computeBySymbol(history), [history]);
 
   return (
@@ -846,7 +851,7 @@ export default function Analytics() {
                             <XAxis dataKey="trade" tick={{ fontSize: 9, fill: "#666" }} label={{ value: "Trade #", position: "insideBottom", offset: -5, fontSize: 9, fill: "#666" }} />
                             <YAxis tick={{ fontSize: 9, fill: "#666" }} tickFormatter={v => `$${(v / 1000).toFixed(1)}k`} />
                             <Tooltip formatter={(v: any) => [`$${Number(v).toFixed(2)}`, "Balance"]} contentStyle={{ background: "#1a1a2e", border: "1px solid #333", borderRadius: 8 }} />
-                            <ReferenceLine y={STARTING_BALANCE} stroke="#444" strokeDasharray="4 4" />
+                            <ReferenceLine y={startingBalance} stroke="#444" strokeDasharray="4 4" />
                             <Line type="monotone" dataKey="balance" stroke="#7c3aed" strokeWidth={2} dot={false} />
                           </LineChart>
                         </ResponsiveContainer>
