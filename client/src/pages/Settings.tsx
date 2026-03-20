@@ -16,7 +16,7 @@ import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useSettings, useSaveSettings, useMarketStatus } from "@/hooks/useApi";
 import { useAuth } from "@/hooks/useAuth";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { UserSettings } from "@shared/schema";
 import { formatDistanceToNow } from "date-fns";
 
@@ -62,6 +62,7 @@ export default function Settings() {
   const [mql5Server, setMql5Server] = useState("");
   const [brokerApiKey, setBrokerApiKey] = useState("");
   const [brokerBalance, setBrokerBalance] = useState("");
+  const [balanceSaving, setBalanceSaving] = useState(false);
   const [showBrokerPass, setShowBrokerPass] = useState(false);
 
   // Preferences
@@ -219,6 +220,22 @@ export default function Settings() {
       setBkMsg(data.message);
       if (data.connected) { await loadStatus(); refetch(); toast({ title: "Broker connected!", description: data.message, className: "border-green-500/50" }); }
     } catch { setBkStatus("failed"); setBkMsg("Network error. Try again."); }
+  };
+
+  const saveBalance = async () => {
+    if (!brokerBalance || parseFloat(brokerBalance) <= 0) {
+      toast({ title: "Invalid balance", description: "Enter a balance greater than 0.", variant: "destructive" });
+      return;
+    }
+    setBalanceSaving(true);
+    try {
+      await apiRequest("POST", "/api/settings/balance", { brokerBalance });
+      await queryClient.invalidateQueries({ queryKey: ["/api/settings"] });
+      await queryClient.invalidateQueries({ queryKey: ["/api/risk/dashboard"] });
+      await queryClient.invalidateQueries({ queryKey: ["/api/portfolio/risk"] });
+      toast({ title: "Balance updated!", description: `Account balance set to $${parseFloat(brokerBalance).toLocaleString()}.`, className: "border-green-500/50" });
+    } catch { toast({ title: "Failed to save balance", variant: "destructive" }); }
+    finally { setBalanceSaving(false); }
   };
 
   const savePrefs = async () => {
@@ -558,7 +575,12 @@ export default function Settings() {
                         </div>
                         <div className="space-y-1">
                           <Label className="text-xs font-semibold text-muted-foreground">Starting Account Balance (USD)</Label>
-                          <Input type="number" min="100" placeholder="e.g. 10000" value={brokerBalance} onChange={(e) => { setBrokerBalance(e.target.value); setBkStatus("idle"); }} className="h-10 bg-background/60 text-sm" data-testid="input-broker-balance" />
+                          <div className="flex gap-2">
+                            <Input type="number" min="100" placeholder="e.g. 10000" value={brokerBalance} onChange={(e) => setBrokerBalance(e.target.value)} className="h-10 bg-background/60 text-sm flex-1" data-testid="input-broker-balance" />
+                            <Button size="sm" onClick={saveBalance} disabled={balanceSaving} className="h-10 px-4 shrink-0" data-testid="button-save-balance">
+                              {balanceSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Update"}
+                            </Button>
+                          </div>
                           <p className="text-[11px] text-muted-foreground">Set this to match your account so P&amp;L tracking is accurate.</p>
                         </div>
                       </motion.div>
@@ -587,8 +609,13 @@ export default function Settings() {
                         </div>
                         <div className="space-y-1">
                           <Label className="text-xs font-semibold text-muted-foreground">Account Balance (USD)</Label>
-                          <Input type="number" min="100" placeholder="e.g. 50000" value={brokerBalance} onChange={(e) => { setBrokerBalance(e.target.value); setBkStatus("idle"); }} className="h-10 bg-background/60 text-sm" data-testid="input-broker-balance" />
-                          <p className="text-[11px] text-muted-foreground">Enter your actual MT5 demo account balance so the dashboard reflects it correctly.</p>
+                          <div className="flex gap-2">
+                            <Input type="number" min="100" placeholder="e.g. 50000" value={brokerBalance} onChange={(e) => setBrokerBalance(e.target.value)} className="h-10 bg-background/60 text-sm flex-1" data-testid="input-broker-balance" />
+                            <Button size="sm" onClick={saveBalance} disabled={balanceSaving} className="h-10 px-4 shrink-0" data-testid="button-save-balance">
+                              {balanceSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Update"}
+                            </Button>
+                          </div>
+                          <p className="text-[11px] text-muted-foreground">Enter your MT5 account balance — the top bar and all analytics will update instantly.</p>
                         </div>
                       </motion.div>
                     )}

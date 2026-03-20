@@ -575,6 +575,16 @@ Respond ONLY with this JSON:
     return res.redirect(307, "/api/settings/test-ai");
   });
 
+  // --- Update Account Balance Only ---
+  app.post("/api/settings/balance", async (req: Request, res: Response) => {
+    const userId = (req.session as any)?.userId || DEMO_USER_ID;
+    const { brokerBalance } = req.body;
+    const parsed = brokerBalance ? parseFloat(brokerBalance) : null;
+    if (!parsed || parsed <= 0) return res.status(400).json({ message: "Enter a valid balance greater than 0." });
+    await storage.upsertUserSettings({ userId, brokerBalance: parsed } as any);
+    return res.json({ success: true, brokerBalance: parsed });
+  });
+
   // --- Test Broker Connection ---
   app.post("/api/settings/test-broker", async (req: Request, res: Response) => {
     const userId = (req.session as any)?.userId || DEMO_USER_ID;

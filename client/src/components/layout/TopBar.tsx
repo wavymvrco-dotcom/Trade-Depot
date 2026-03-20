@@ -6,8 +6,6 @@ import { useAuth } from "@/hooks/useAuth";
 import { usePositions, usePositionHistory, useSettings } from "@/hooks/useApi";
 import type { Position } from "@shared/schema";
 
-const STARTING_BALANCE = 10_000;
-
 function useDarkMode() {
   const [isDark, setIsDark] = useState(() => {
     const saved = localStorage.getItem("tradeai_theme");
@@ -39,8 +37,9 @@ export function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
   const settings = rawSettings as any;
   const autoTradeOn = settings?.autoTrade === true;
 
+  const startingBalance = settings?.brokerBalance ? parseFloat(String(settings.brokerBalance)) : 10000;
   const closedPL = history.reduce((s, p) => s + (p.profit || 0), 0);
-  const balance = STARTING_BALANCE + closedPL;
+  const balance = startingBalance + closedPL;
 
   const openUnrealizedPL = openPositions.reduce((s, p) => s + (p.profit || 0), 0);
   const [equity, setEquity] = useState(balance + openUnrealizedPL);
