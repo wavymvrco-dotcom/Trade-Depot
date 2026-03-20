@@ -247,3 +247,64 @@ export const marketplaceVotes = pgTable("marketplace_votes", {
   userId: varchar("user_id").notNull(),
   createdAt: timestamp("created_at").defaultNow(),
 });
+
+// ─── AI Knowledge Base ────────────────────────────────────────────────────────
+// Each row is a "lesson" — either seeded expert knowledge or learned from real trades
+export const aiKnowledge = pgTable("ai_knowledge", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  category: text("category").notNull(), // 'entry_pattern' | 'risk_rule' | 'pair_behavior' | 'psychology' | 'learned'
+  title: text("title").notNull(),
+  content: text("content").notNull(),
+  source: text("source").notNull().default("expert"), // 'expert' | 'trade_review' | 'backtest'
+  confidence: integer("confidence").notNull().default(80), // 0-100
+  successCount: integer("success_count").notNull().default(0),
+  failureCount: integer("failure_count").notNull().default(0),
+  pairs: text("pairs").array(), // which pairs this lesson applies to, null = all
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+export const insertAiKnowledgeSchema = createInsertSchema(aiKnowledge).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertAiKnowledge = z.infer<typeof insertAiKnowledgeSchema>;
+export type AiKnowledge = typeof aiKnowledge.$inferSelect;
+
+// ─── Trade Reviews (AI post-trade analysis) ───────────────────────────────────
+export const tradeReviews = pgTable("trade_reviews", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  positionId: varchar("position_id").notNull().unique(),
+  symbol: text("symbol").notNull(),
+  direction: text("direction").notNull(), // 'long' | 'short'
+  entryPrice: real("entry_price").notNull(),
+  exitPrice: real("exit_price").notNull(),
+  profit: real("profit").notNull(),
+  pips: real("pips"),
+  grade: text("grade").notNull().default("C"), // 'A+' | 'A' | 'B' | 'C' | 'D' | 'F'
+  gradeScore: integer("grade_score").notNull().default(70), // 0-100
+  review: text("review").notNull(), // AI narrative
+  strengths: text("strengths").array(), // what the trader did right
+  improvements: text("improvements").array(), // what to improve
+  mistakeType: text("mistake_type"), // 'early_exit' | 'oversize' | 'no_sl' | 'revenge' | null (no mistake)
+  lessonLearned: text("lesson_learned"), // extracted lesson for knowledge base
+  aiProvider: text("ai_provider"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+export const insertTradeReviewSchema = createInsertSchema(tradeReviews).omit({ id: true, createdAt: true });
+export type InsertTradeReview = z.infer<typeof insertTradeReviewSchema>;
+export type TradeReview = typeof tradeReviews.$inferSelect;
+
+// ─── Risk Limits (per-user) ───────────────────────────────────────────────────
+export const riskLimits = pgTable("risk_limits", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().unique(),
+  dailyLossLimit: real("daily_loss_limit").default(500),      // $ max loss per day
+  maxDrawdownLimit: real("max_drawdown_limit").default(2000), // $ max drawdown from peak
+  maxOpenPositions: integer("max_open_positions").default(5),
+  maxPositionSize: real("max_position_size").default(1.0),    // lots
+  trailingStopEnabled: boolean("trailing_stop_enabled").default(false),
+  trailingStopPips: real("trailing_stop_pips").default(20),
+  weeklyReportEnabled: boolean("weekly_report_enabled").default(false),
+  tradingPaused: boolean("trading_paused").default(false),
+  pauseReason: text("pause_reason"),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
