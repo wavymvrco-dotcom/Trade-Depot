@@ -240,6 +240,56 @@ RISK DEDUCTIONS (always apply):
 Final cap: 60–94. Most quality institutional signals land 75–87. Below 70 = pass.
 `;
 
+// ─── HTF Bias (Higher Time Frame Analysis) ────────────────────────────────────
+// Uses daily % change and cross-pair momentum to infer the multi-day directional bias.
+// This simulates what a trader would see on D1/H4 charts.
+
+export function computeHTFBias(
+  symbol: string,
+  prices: Record<string, { bid: number; change: number }>
+): { bias: "bullish" | "bearish" | "neutral"; strength: "strong" | "moderate" | "weak"; summary: string } {
+  const change = prices[symbol]?.change ?? 0;
+  const isUsdPair = symbol.includes("USD");
+  const isCommodity = symbol === "XAUUSD";
+
+  // Base HTF bias from daily price change
+  let bias: "bullish" | "bearish" | "neutral" = "neutral";
+  let strength: "strong" | "moderate" | "weak" = "weak";
+
+  const isBuy = symbol.endsWith("USD") || symbol === "XAUUSD"; // Price rises when base strengthens
+  const effectiveChange = isBuy ? change : -change; // For USD/JPY, rising price = USD up = change positive
+
+  if (Math.abs(change) >= 1.2) { strength = "strong"; }
+  else if (Math.abs(change) >= 0.5) { strength = "moderate"; }
+  else { strength = "weak"; }
+
+  if (change >= 0.2) bias = "bullish";
+  else if (change <= -0.2) bias = "bearish";
+
+  // Cross-pair momentum check: do correlated pairs agree?
+  const CORRELATED: Record<string, string[]> = {
+    EURUSD: ["GBPUSD", "AUDUSD"],
+    GBPUSD: ["EURUSD", "AUDUSD"],
+    AUDUSD: ["EURUSD", "NZDUSD"],
+    USDJPY: ["USDCAD", "USDCHF"],
+    XAUUSD: ["EURUSD"],
+  };
+  const correlated = CORRELATED[symbol] || [];
+  let agreeing = 0;
+  for (const peer of correlated) {
+    const peerChange = prices[peer]?.change ?? 0;
+    if (Math.sign(peerChange) === Math.sign(change) && Math.abs(peerChange) > 0.1) agreeing++;
+  }
+  const confluenceNote = correlated.length > 0
+    ? agreeing === correlated.length ? " Correlated pairs confirm bias."
+    : agreeing === 0 ? " Correlated pairs diverge — lower conviction."
+    : " Mixed signals from correlated pairs."
+    : "";
+
+  const summary = `HTF (Daily) bias: ${bias.toUpperCase()} (${strength}) — ${change >= 0 ? "+" : ""}${change}% today.${confluenceNote}`;
+  return { bias, strength, summary };
+}
+
 function buildPrompt(
   symbol: string,
   prices: Record<string, { bid: number; change: number; changePips?: number }>,
@@ -248,6 +298,7 @@ function buildPrompt(
   const cfg = getSymbolConfig(symbol);
   const currentPrice = prices[symbol]?.bid || getFallback(symbol);
   const session = getCurrentSession();
+  const htf = computeHTFBias(symbol, prices);
 
   const priceTable = Object.entries(prices)
     .map(([s, p]) => {
@@ -276,12 +327,21 @@ Symbol profile for ${symbol}:
 
   const correlationNote = buildCorrelationNote(symbol, prices);
 
+  const htfBlock = `
+═══════════════════════════════════════════════════════
+STEP 0 — HIGHER TIMEFRAME (HTF) BIAS [MANDATORY FIRST READ]
+═══════════════════════════════════════════════════════
+${htf.summary}
+
+Rule: ONLY take trades aligned with HTF bias (or neutral). Trading AGAINST a strong HTF trend requires extraordinary multi-layer confluence. If HTF is ${htf.bias === "bullish" ? "BULLISH" : htf.bias === "bearish" ? "BEARISH" : "NEUTRAL"}, ${htf.bias === "bullish" ? "prefer BUY/STRONG BUY signals" : htf.bias === "bearish" ? "prefer SELL/STRONG SELL signals" : "both directions are valid — use lower confidence unless other layers strongly agree"}.
+`;
+
   return `${TRADING_SYSTEM_KNOWLEDGE}
 
 ═══════════════════════════════════════════════════════
 CURRENT MARKET SNAPSHOT — ${new Date().toUTCString()}
 ═══════════════════════════════════════════════════════
-
+${htfBlock}
 Active trading session: ${session}
 
 Live prices across all monitored instruments:
@@ -631,6 +691,8 @@ export async function generateAiSignal(userId: string, symbol?: string) {
   let signal: ReturnType<typeof heuristicSignal> | null = null;
   let usedAi = false;
 
+  const htf = computeHTFBias(targetSymbol, prices as any);
+
   if (hasProvider) {
     try {
       const { getRelevantKnowledge } = await import("./ai-knowledge");
@@ -644,7 +706,7 @@ export async function generateAiSignal(userId: string, symbol?: string) {
       if (validated) {
         signal = validated;
         usedAi = true;
-        console.log(`[AI Signal] ${provider.toUpperCase()} → ${validated.action} ${targetSymbol} @ ${validated.entryPrice} | SL ${validated.stopLoss} | TP ${validated.takeProfit} | ${validated.confidence}% confidence`);
+        console.log(`[AI Signal] ${provider.toUpperCase()} → ${validated.action} ${targetSymbol} @ ${validated.entryPrice} | SL ${validated.stopLoss} | TP ${validated.takeProfit} | ${validated.confidence}% confidence | HTF: ${htf.bias}`);
       }
     } catch (err: any) {
       console.warn(`[AI Signal] ${provider} call failed: ${err.message} — using heuristic`);
@@ -680,6 +742,8 @@ export async function generateAiSignal(userId: string, symbol?: string) {
     size: sizeLots,
     userId,
     status: "pending",
+    aiProvider: usedAi ? (provider || "heuristic") : "heuristic",
+    htfBias: htf.bias,
   });
 }
 

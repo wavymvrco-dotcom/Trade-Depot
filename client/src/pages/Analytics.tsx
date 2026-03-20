@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   BarChart2, TrendingUp, TrendingDown, Trophy, Target, RefreshCw,
   Award, Percent, DollarSign, Activity, AlertTriangle, Users, Copy, Check, X, Download, Grid3x3, Clock,
-  Shield, PlayCircle, PauseCircle,
+  Shield, PlayCircle, PauseCircle, Zap,
 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { Button } from "@/components/ui/button";
@@ -247,6 +247,318 @@ function MarketSessionClock() {
   );
 }
 
+// ─── Session Win Rate Chart ────────────────────────────────────────────────────
+function SessionWinRate({ history }: { history: Position[] }) {
+  const SESSION_HOURS: Record<string, number[]> = {
+    "Tokyo\n(0–8 UTC)":   [0,1,2,3,4,5,6,7,8],
+    "London\n(7–16 UTC)": [7,8,9,10,11,12,13,14,15,16],
+    "NY\n(13–22 UTC)":    [13,14,15,16,17,18,19,20,21,22],
+    "Overlap\n(13–16)":   [13,14,15,16],
+  };
+
+  const sessionStats = Object.entries(SESSION_HOURS).map(([label, hours]) => {
+    const trades = history.filter(p => {
+      if (!p.closedAt) return false;
+      const h = new Date(p.closedAt).getUTCHours();
+      return hours.includes(h);
+    });
+    const wins = trades.filter(p => p.profit > 0).length;
+    const totalPL = trades.reduce((s, p) => s + (p.profit || 0), 0);
+    return {
+      label,
+      trades: trades.length,
+      wins,
+      winRate: trades.length > 0 ? Math.round((wins / trades.length) * 100) : 0,
+      totalPL: parseFloat(totalPL.toFixed(2)),
+    };
+  });
+
+  // Hourly win rate breakdown
+  const hourlyData = Array.from({ length: 24 }, (_, h) => {
+    const trades = history.filter(p => p.closedAt && new Date(p.closedAt).getUTCHours() === h);
+    const wins = trades.filter(p => p.profit > 0).length;
+    return {
+      hour: `${h}:00`,
+      winRate: trades.length >= 2 ? Math.round((wins / trades.length) * 100) : null,
+      trades: trades.length,
+      pl: parseFloat(trades.reduce((s, p) => s + (p.profit || 0), 0).toFixed(2)),
+    };
+  }).filter(d => d.trades > 0);
+
+  const bestSession = [...sessionStats].sort((a, b) => b.winRate - a.winRate)[0];
+  const bestHour = hourlyData.length > 0 ? [...hourlyData].sort((a, b) => (b.winRate ?? 0) - (a.winRate ?? 0))[0] : null;
+
+  if (history.length === 0) {
+    return (
+      <div className="bg-card/50 border border-border rounded-xl p-5 text-center text-muted-foreground text-sm py-10">
+        <Clock className="w-8 h-8 mx-auto mb-2 opacity-20" />
+        Close some trades to see your session win rates
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-card/50 border border-border rounded-xl p-5 space-y-5">
+      <div>
+        <h3 className="font-semibold text-sm mb-1 flex items-center gap-2"><Trophy className="w-4 h-4 text-primary" /> Your Win Rate by Session</h3>
+        <p className="text-xs text-muted-foreground">Based on your actual closed trades — when do YOU actually make money?</p>
+      </div>
+
+      {bestSession && bestSession.trades >= 2 && (
+        <div className="bg-green-500/8 border border-green-500/20 rounded-lg px-4 py-2.5 flex items-center gap-3">
+          <Trophy className="w-4 h-4 text-green-400 shrink-0" />
+          <p className="text-xs text-green-300">
+            <strong>Best session:</strong> {bestSession.label.split("\n")[0]} with <strong>{bestSession.winRate}% win rate</strong> over {bestSession.trades} trades (${bestSession.totalPL >= 0 ? "+" : ""}{bestSession.totalPL})
+          </p>
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        {sessionStats.map(s => (
+          <div key={s.label} className="bg-background/50 rounded-lg p-3 border border-border/50 text-center">
+            <p className="text-[10px] text-muted-foreground font-mono uppercase whitespace-pre-line leading-tight mb-2">{s.label}</p>
+            {s.trades < 2 ? (
+              <p className="text-xs text-muted-foreground italic">Need 2+ trades</p>
+            ) : (
+              <>
+                <p className={cn("text-2xl font-bold font-mono", s.winRate >= 60 ? "text-green-500" : s.winRate >= 45 ? "text-orange-400" : "text-destructive")}>{s.winRate}%</p>
+                <p className="text-[10px] text-muted-foreground mt-1">{s.trades} trades · {s.totalPL >= 0 ? "+" : ""}${s.totalPL}</p>
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {hourlyData.length >= 3 && (
+        <div>
+          <p className="text-[10px] text-muted-foreground font-mono uppercase mb-2">Win Rate by Hour (UTC) — min 2 trades</p>
+          <ResponsiveContainer width="100%" height={140}>
+            <BarChart data={hourlyData} margin={{ top: 5, right: 5, bottom: 5, left: -20 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#ffffff08" />
+              <XAxis dataKey="hour" tick={{ fontSize: 8, fill: "#666" }} />
+              <YAxis tick={{ fontSize: 9, fill: "#666" }} domain={[0, 100]} />
+              <Tooltip
+                formatter={(v: any, name: string) => [v != null ? `${v}%` : "—", "Win Rate"]}
+                contentStyle={{ background: "#1a1a2e", border: "1px solid #333", fontSize: 11 }}
+              />
+              <Bar dataKey="winRate" radius={[3, 3, 0, 0]}>
+                {hourlyData.map((d, i) => (
+                  <Cell key={i} fill={(d.winRate ?? 0) >= 60 ? "#22c55e" : (d.winRate ?? 0) >= 45 ? "#f97316" : "#ef4444"} />
+                ))}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+          {bestHour && bestHour.winRate != null && (
+            <p className="text-[10px] text-muted-foreground mt-1">Peak hour: {bestHour.hour} UTC — {bestHour.winRate}% win rate over {bestHour.trades} trades</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Daily P&L Bar ────────────────────────────────────────────────────────────
+function DailyPLBar({ history }: { history: Position[] }) {
+  const today = new Date().toDateString();
+  const todayTrades = history.filter(p => p.closedAt && new Date(p.closedAt).toDateString() === today);
+  const todayPL = todayTrades.reduce((s, p) => s + (p.profit || 0), 0);
+  const yesterdayStr = new Date(Date.now() - 86400000).toDateString();
+  const yesterdayPL = history.filter(p => p.closedAt && new Date(p.closedAt).toDateString() === yesterdayStr)
+    .reduce((s, p) => s + (p.profit || 0), 0);
+
+  // Last 14 days for the sparkline
+  const last14: { day: string; pl: number }[] = [];
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date(Date.now() - i * 86400000);
+    const ds = d.toDateString();
+    const pl = history.filter(p => p.closedAt && new Date(p.closedAt).toDateString() === ds)
+      .reduce((s, p) => s + (p.profit || 0), 0);
+    if (pl !== 0 || i <= 7) last14.push({ day: format(d, "MMM d"), pl: parseFloat(pl.toFixed(2)) });
+  }
+
+  return (
+    <div className="bg-card/40 border border-border rounded-xl p-4 space-y-3">
+      <div className="flex items-center justify-between">
+        <h3 className="font-semibold text-sm flex items-center gap-2"><DollarSign className="w-4 h-4 text-primary" /> Daily P&amp;L</h3>
+        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+          <span>Yesterday: <span className={yesterdayPL >= 0 ? "text-green-400" : "text-red-400"}>{yesterdayPL >= 0 ? "+" : ""}${yesterdayPL.toFixed(2)}</span></span>
+          <span className={cn("font-bold text-sm", todayPL >= 0 ? "text-green-500" : "text-destructive")}>
+            Today: {todayPL >= 0 ? "+" : ""}${todayPL.toFixed(2)}
+          </span>
+        </div>
+      </div>
+      <div className="h-28">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={last14} margin={{ top: 5, right: 5, bottom: 0, left: -25 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#ffffff06" />
+            <XAxis dataKey="day" tick={{ fontSize: 8, fill: "#666" }} />
+            <YAxis tick={{ fontSize: 8, fill: "#666" }} tickFormatter={v => `$${v}`} />
+            <Tooltip formatter={(v: any) => [`$${Number(v).toFixed(2)}`, "P&L"]} contentStyle={{ background: "#1a1a2e", border: "1px solid #333", fontSize: 11 }} />
+            <ReferenceLine y={0} stroke="#444" strokeDasharray="4 4" />
+            <Bar dataKey="pl" radius={[3, 3, 0, 0]}>
+              {last14.map((d, i) => <Cell key={i} fill={d.pl >= 0 ? "#22c55e" : "#ef4444"} />)}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      {todayTrades.length === 0 && <p className="text-[10px] text-muted-foreground text-center">No trades closed today</p>}
+    </div>
+  );
+}
+
+// ─── Trade Streak Tracker ──────────────────────────────────────────────────────
+function TradeStreaks({ history }: { history: Position[] }) {
+  const sorted = [...history].sort((a, b) => new Date(a.closedAt!).getTime() - new Date(b.closedAt!).getTime());
+  let currentStreak = 0;
+  let currentType: "win" | "loss" | null = null;
+  let maxWinStreak = 0;
+  let maxLossStreak = 0;
+  let tempWin = 0;
+  let tempLoss = 0;
+
+  for (const t of sorted) {
+    const won = t.profit > 0;
+    if (won) {
+      tempWin++;
+      tempLoss = 0;
+      if (tempWin > maxWinStreak) maxWinStreak = tempWin;
+    } else {
+      tempLoss++;
+      tempWin = 0;
+      if (tempLoss > maxLossStreak) maxLossStreak = tempLoss;
+    }
+    const type = won ? "win" : "loss";
+    if (currentType === type) { currentStreak++; }
+    else { currentStreak = 1; currentType = type; }
+  }
+
+  const recentTen = sorted.slice(-10).map(t => t.profit > 0 ? "W" : "L");
+
+  return (
+    <div className="bg-card/40 border border-border rounded-xl p-4 space-y-3">
+      <h3 className="font-semibold text-sm flex items-center gap-2"><Zap className="w-4 h-4 text-primary" /> Trade Streaks</h3>
+      <div className="grid grid-cols-3 gap-3">
+        <div className="text-center">
+          <p className="text-[10px] text-muted-foreground uppercase font-mono mb-1">Current</p>
+          <p className={cn("text-xl font-bold font-mono", currentType === "win" ? "text-green-500" : currentType === "loss" ? "text-destructive" : "text-muted-foreground")}>
+            {sorted.length === 0 ? "—" : `${currentStreak}${currentType === "win" ? "W" : "L"}`}
+          </p>
+        </div>
+        <div className="text-center">
+          <p className="text-[10px] text-muted-foreground uppercase font-mono mb-1">Best Win</p>
+          <p className="text-xl font-bold font-mono text-green-500">{maxWinStreak}W</p>
+        </div>
+        <div className="text-center">
+          <p className="text-[10px] text-muted-foreground uppercase font-mono mb-1">Worst Loss</p>
+          <p className="text-xl font-bold font-mono text-destructive">{maxLossStreak}L</p>
+        </div>
+      </div>
+      {recentTen.length > 0 && (
+        <div className="flex gap-1 justify-center flex-wrap">
+          <span className="text-[10px] text-muted-foreground mr-1">Last {recentTen.length}:</span>
+          {recentTen.map((r, i) => (
+            <span key={i} className={cn("w-5 h-5 rounded text-[9px] font-bold flex items-center justify-center", r === "W" ? "bg-green-500/20 text-green-400" : "bg-red-500/20 text-red-400")}>{r}</span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Dynamic Correlation Matrix ────────────────────────────────────────────────
+function LiveCorrelationMatrix() {
+  const { data: priceData } = useQuery<any>({
+    queryKey: ["/api/market/prices"],
+    refetchInterval: 30_000,
+  });
+
+  const PAIRS = ["EURUSD","GBPUSD","USDJPY","AUDUSD","USDCAD","XAUUSD","USDCHF","GBPJPY"];
+
+  // Build live correlation proxy from daily % changes
+  // (True rolling correlation requires historical series — we approximate from current change alignment)
+  const changes: number[] = PAIRS.map(p => {
+    const d = priceData?.[p];
+    return d ? d.change : 0;
+  });
+
+  // Approximate correlation: sign agreement + magnitude ratio
+  const liveCorr = PAIRS.map((_, i) => PAIRS.map((_, j) => {
+    if (i === j) return 1.0;
+    const ci = changes[i];
+    const cj = changes[j];
+    if (Math.abs(ci) < 0.01 && Math.abs(cj) < 0.01) return 0;
+    const sameSign = Math.sign(ci) === Math.sign(cj);
+    const magnitudeRatio = Math.min(Math.abs(ci), Math.abs(cj)) / Math.max(Math.abs(ci), Math.abs(cj), 0.001);
+    const raw = sameSign ? magnitudeRatio : -magnitudeRatio;
+    return parseFloat(raw.toFixed(2));
+  }));
+
+  // Fallback to static well-known correlations when prices not loaded
+  const STATIC_CORR: number[][] = [
+    [ 1.00,  0.88, -0.72,  0.78, -0.65,  0.72, -0.84,  0.74],
+    [ 0.88,  1.00, -0.58,  0.71, -0.59,  0.65, -0.76,  0.95],
+    [-0.72, -0.58,  1.00, -0.55,  0.48, -0.60,  0.64, -0.42],
+    [ 0.78,  0.71, -0.55,  1.00, -0.70,  0.60, -0.68,  0.64],
+    [-0.65, -0.59,  0.48, -0.70,  1.00, -0.45,  0.68, -0.52],
+    [ 0.72,  0.65, -0.60,  0.60, -0.45,  1.00, -0.68,  0.58],
+    [-0.84, -0.76,  0.64, -0.68,  0.68, -0.68,  1.00, -0.70],
+    [ 0.74,  0.95, -0.42,  0.64, -0.52,  0.58, -0.70,  1.00],
+  ];
+
+  // Blend: 60% static (baseline) + 40% live intraday signal
+  const CORR = priceData
+    ? liveCorr.map((row, i) => row.map((v, j) => {
+        if (i === j) return 1.0;
+        return parseFloat((STATIC_CORR[i][j] * 0.6 + v * 0.4).toFixed(2));
+      }))
+    : STATIC_CORR;
+
+  const getCellStyle = (v: number): React.CSSProperties => {
+    const abs = Math.abs(v);
+    const opacity = v === 1 ? 0.15 : abs > 0.8 ? 0.85 : abs > 0.6 ? 0.65 : abs > 0.4 ? 0.45 : abs > 0.2 ? 0.25 : 0.12;
+    if (v === 1) return { background: `hsl(var(--primary) / ${opacity})`, color: "hsl(var(--primary))" };
+    const rgb = v > 0 ? "34,197,94" : "239,68,68";
+    return { background: `rgba(${rgb},${opacity})`, color: abs > 0.4 ? (v > 0 ? "#16a34a" : "#dc2626") : "hsl(var(--foreground))" };
+  };
+
+  return (
+    <div className="bg-card/50 border border-border rounded-xl p-5">
+      <div className="flex items-center justify-between mb-1">
+        <h3 className="font-semibold text-sm flex items-center gap-2"><Grid3x3 className="w-4 h-4 text-primary" /> Live Correlation Matrix</h3>
+        {priceData && <span className="text-[10px] text-green-400 font-mono">● Live (30s refresh)</span>}
+      </div>
+      <p className="text-xs text-muted-foreground mb-4">Blended live intraday + historical baseline correlations. Identifies hedge opportunities and compounded risk.</p>
+      <div className="overflow-x-auto">
+        <table className="text-[10px] border-collapse w-full">
+          <thead>
+            <tr>
+              <th className="w-14 text-left text-muted-foreground font-normal pb-1 pr-2"></th>
+              {PAIRS.map(p => <th key={p} className="text-center font-mono text-muted-foreground font-normal pb-1 px-0.5">{p.slice(0,3)}<br/>{p.slice(3)}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {PAIRS.map((row, i) => (
+              <tr key={row}>
+                <td className="font-mono text-muted-foreground pr-2 py-0.5 whitespace-nowrap text-[9px]">{row}</td>
+                {CORR[i].map((v, j) => (
+                  <td key={j} className="text-center font-mono font-semibold py-1 px-0.5 rounded-sm" style={getCellStyle(v)}>
+                    {v === 1 ? "—" : v.toFixed(2)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="flex items-center gap-4 mt-3 text-[10px] text-muted-foreground">
+        <div className="flex items-center gap-1"><div className="w-6 h-3 rounded" style={{background:"rgba(34,197,94,0.6)"}} /> Positive correlation</div>
+        <div className="flex items-center gap-1"><div className="w-6 h-3 rounded" style={{background:"rgba(239,68,68,0.6)"}} /> Negative / hedge</div>
+        {priceData && <span className="ml-auto">Intraday: 40% · Historical: 60%</span>}
+      </div>
+    </div>
+  );
+}
+
 // Session heatmap - show which hours/days are most active for trading
 function SessionHeatmap({ history }: { history: Position[] }) {
   const DAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
@@ -381,6 +693,34 @@ function BacktestPanel({ strategy }: { strategy: Strategy | null | undefined }) 
                 </div>
               ))}
             </div>
+
+            {result.stats.ruin && (
+              <div className="bg-destructive/5 border border-destructive/20 rounded-xl p-4 space-y-3">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-destructive shrink-0" />
+                  <h4 className="text-sm font-semibold text-destructive">Risk of Ruin Analysis</h4>
+                  <span className="ml-auto text-[10px] text-muted-foreground">Max drawdown across all paths: <strong>{result.stats.ruin.worstDrawdownPct}%</strong></span>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { label: "≥30% Drawdown", pct: result.stats.ruin.at30pct, color: result.stats.ruin.at30pct > 30 ? "text-destructive" : result.stats.ruin.at30pct > 15 ? "text-orange-400" : "text-green-500" },
+                    { label: "≥50% Drawdown", pct: result.stats.ruin.at50pct, color: result.stats.ruin.at50pct > 15 ? "text-destructive" : result.stats.ruin.at50pct > 5 ? "text-orange-400" : "text-green-500" },
+                    { label: "≥80% Drawdown", pct: result.stats.ruin.at80pct, color: result.stats.ruin.at80pct > 5 ? "text-destructive" : "text-green-500" },
+                  ].map(s => (
+                    <div key={s.label} className="bg-background/50 border border-border/50 rounded p-2.5 text-center">
+                      <p className="text-[9px] text-muted-foreground uppercase font-mono mb-1">{s.label}</p>
+                      <p className={cn("text-2xl font-bold font-mono", s.color)}>{s.pct}%</p>
+                      <p className="text-[9px] text-muted-foreground">of simulations</p>
+                    </div>
+                  ))}
+                </div>
+                {result.stats.ruin.at50pct > 20 && (
+                  <p className="text-[10px] text-destructive/80">
+                    ⚠ High ruin risk detected. Consider reducing position size or improving win rate before trading live.
+                  </p>
+                )}
+              </div>
+            )}
 
             <div className="h-48">
               <p className="text-[10px] text-muted-foreground font-mono uppercase mb-2">Simulated Equity Paths (20 scenarios)</p>
@@ -843,6 +1183,10 @@ export default function Analytics() {
                       />
                     </div>
 
+                    <DailyPLBar history={history} />
+
+                    <TradeStreaks history={history} />
+
                     <div className="bg-card/40 border border-border rounded-xl p-4 md:p-5">
                       <p className="text-sm font-bold mb-4 flex items-center gap-2">
                         <TrendingUp className="w-4 h-4 text-primary" /> Equity Curve
@@ -948,13 +1292,14 @@ export default function Analytics() {
 
             {activeTab === "correlation" && (
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
-                <CorrelationMatrix />
+                <LiveCorrelationMatrix />
               </motion.div>
             )}
 
             {activeTab === "sessions" && (
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4 md:space-y-6">
                 <MarketSessionClock />
+                <SessionWinRate history={history} />
                 <SessionHeatmap history={history} />
               </motion.div>
             )}

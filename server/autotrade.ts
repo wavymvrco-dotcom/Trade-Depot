@@ -261,3 +261,94 @@ export function startAlertWatcher() {
   console.log("[AlertWatcher] Watching price alerts every 30s");
   setInterval(checkPriceAlerts, 30_000);
 }
+
+// ─── Signal Outcome Watcher ────────────────────────────────────────────────────
+// Monitors active AI signals. Marks TP_HIT / SL_HIT / EXPIRED when resolved.
+// Feeds outcomes back into the AI learning system.
+
+async function checkSignalOutcomes() {
+  try {
+    const activeSignals = await storage.getActiveSignalsAllUsers();
+    if (activeSignals.length === 0) return;
+
+    const prices = await fetchLivePrices().catch(() => ({})) as Record<string, { bid: number; ask: number }>;
+    const now = Date.now();
+
+    for (const sig of activeSignals) {
+      const price = prices[sig.symbol];
+      if (!price || !sig.entryPrice || !sig.stopLoss || !sig.takeProfit) continue;
+
+      const isLong = sig.action === "BUY" || sig.action === "STRONG BUY";
+      const currentPrice = isLong ? price.bid : price.ask;
+
+      // Determine outcome
+      let outcome: string | null = null;
+      let outcomePrice = currentPrice;
+
+      if (isLong) {
+        if (currentPrice >= sig.takeProfit) { outcome = "TP_HIT"; outcomePrice = sig.takeProfit; }
+        else if (currentPrice <= sig.stopLoss) { outcome = "SL_HIT"; outcomePrice = sig.stopLoss; }
+      } else {
+        if (currentPrice <= sig.takeProfit) { outcome = "TP_HIT"; outcomePrice = sig.takeProfit; }
+        else if (currentPrice >= sig.stopLoss) { outcome = "SL_HIT"; outcomePrice = sig.stopLoss; }
+      }
+
+      // Expire signals older than 48h with no resolution
+      const ageHours = (now - new Date(sig.createdAt!).getTime()) / 3_600_000;
+      if (!outcome && ageHours > 48) outcome = "EXPIRED";
+
+      if (outcome) {
+        await storage.resolveSignalOutcome(sig.id, outcome, outcomePrice);
+
+        // Notify the user
+        await storage.createNotification({
+          userId: sig.userId,
+          type: "signal_outcome",
+          title: `${outcome === "TP_HIT" ? "✅" : outcome === "SL_HIT" ? "❌" : "⏰"} Signal ${outcome.replace("_", " ")}: ${sig.symbol}`,
+          message: `${sig.action} ${sig.symbol} signal (${sig.confidence}% confidence) ${outcome === "TP_HIT" ? "hit take profit" : outcome === "SL_HIT" ? "hit stop loss" : "expired"} at ${outcomePrice}.`,
+          read: false,
+        });
+
+        // Feed outcome into AI knowledge for self-improvement
+        if (outcome !== "EXPIRED") {
+          try {
+            const { db: kdb } = await import("./db");
+            const { aiKnowledge } = await import("@shared/schema");
+            const { eq } = await import("drizzle-orm");
+            const isWin = outcome === "TP_HIT";
+
+            // Reinforce: update confidence of existing relevant knowledge
+            const lessons = await kdb.select().from(aiKnowledge)
+              .where(eq(aiKnowledge.isActive, true));
+            for (const lesson of lessons) {
+              if (!lesson.pairs || lesson.pairs.length === 0 || lesson.pairs.includes(sig.symbol)) {
+                const newSuccess = lesson.successCount + (isWin ? 1 : 0);
+                const newFailure = lesson.failureCount + (isWin ? 0 : 1);
+                const total = newSuccess + newFailure;
+                const newConf = Math.round(Math.max(40, Math.min(96, (newSuccess / total) * 100)));
+                await kdb.update(aiKnowledge).set({
+                  successCount: newSuccess,
+                  failureCount: newFailure,
+                  confidence: newConf,
+                  updatedAt: new Date(),
+                }).where(eq(aiKnowledge.id, lesson.id));
+              }
+            }
+          } catch (e: any) {
+            console.warn("[SignalWatcher] Knowledge update failed:", e.message);
+          }
+        }
+
+        const resultEmoji = outcome === "TP_HIT" ? "✅" : outcome === "SL_HIT" ? "❌" : "⏰";
+        console.log(`[SignalWatcher] ${resultEmoji} ${sig.symbol} ${sig.action} → ${outcome} @ ${outcomePrice}`);
+      }
+    }
+  } catch (e: any) {
+    console.warn("[SignalWatcher] Check failed:", e.message);
+  }
+}
+
+export function startSignalOutcomeWatcher() {
+  console.log("[SignalWatcher] Signal outcome tracker started — checking every 5 min");
+  setInterval(checkSignalOutcomes, 5 * 60_000);
+}

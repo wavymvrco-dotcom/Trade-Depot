@@ -79,6 +79,12 @@ export const aiSignals = pgTable("ai_signals", {
   takeProfit: real("take_profit"),
   size: real("size").notNull().default(0.1),
   status: text("status").notNull().default("pending"),
+  // Outcome tracking
+  outcome: text("outcome"),          // 'TP_HIT' | 'SL_HIT' | 'EXPIRED' | null
+  outcomePrice: real("outcome_price"),
+  outcomeAt: timestamp("outcome_at"),
+  aiProvider: text("ai_provider"),   // which provider generated this signal
+  htfBias: text("htf_bias"),         // 'bullish' | 'bearish' | 'neutral'
   executedAt: timestamp("executed_at"),
   createdAt: timestamp("created_at").defaultNow(),
 });

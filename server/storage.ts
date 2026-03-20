@@ -36,8 +36,11 @@ export interface IStorage {
 
   getRecentSignals(userId: string, limit?: number): Promise<AiSignal[]>;
   getPendingSignal(userId: string): Promise<AiSignal | undefined>;
+  getActiveSignalsAllUsers(): Promise<AiSignal[]>;
   createSignal(signal: InsertAiSignal): Promise<AiSignal>;
   updateSignalStatus(id: string, status: string): Promise<AiSignal | undefined>;
+  resolveSignalOutcome(id: string, outcome: string, outcomePrice: number): Promise<void>;
+  getSignalStats(userId: string): Promise<{ total: number; tpHit: number; slHit: number; expired: number; winRate: number; byProvider: Record<string, { total: number; wins: number; winRate: number }> }>;
 
   getUserSettings(userId: string): Promise<UserSettings | undefined>;
   upsertUserSettings(settings: InsertUserSettings): Promise<UserSettings>;
@@ -156,6 +159,51 @@ export class DatabaseStorage implements IStorage {
     if (status === "executed") updates.executedAt = new Date();
     const [s] = await db.update(aiSignals).set(updates).where(eq(aiSignals.id, id)).returning();
     return s;
+  }
+
+  async getActiveSignalsAllUsers() {
+    // Signals created within last 48h with no outcome yet (still being watched)
+    const cutoff = new Date(Date.now() - 48 * 60 * 60 * 1000);
+    return db.select().from(aiSignals)
+      .where(and(
+        sql`${aiSignals.outcome} IS NULL`,
+        sql`${aiSignals.entryPrice} IS NOT NULL`,
+        sql`${aiSignals.stopLoss} IS NOT NULL`,
+        sql`${aiSignals.takeProfit} IS NOT NULL`,
+        sql`${aiSignals.createdAt} > ${cutoff}`
+      ));
+  }
+
+  async resolveSignalOutcome(id: string, outcome: string, outcomePrice: number) {
+    await db.update(aiSignals).set({
+      outcome,
+      outcomePrice,
+      outcomeAt: new Date(),
+    }).where(eq(aiSignals.id, id));
+  }
+
+  async getSignalStats(userId: string) {
+    const signals = await db.select().from(aiSignals)
+      .where(and(eq(aiSignals.userId, userId), sql`${aiSignals.outcome} IS NOT NULL`));
+
+    const total = signals.length;
+    const tpHit = signals.filter(s => s.outcome === "TP_HIT").length;
+    const slHit = signals.filter(s => s.outcome === "SL_HIT").length;
+    const expired = signals.filter(s => s.outcome === "EXPIRED").length;
+    const winRate = total > 0 ? Math.round((tpHit / total) * 100) : 0;
+
+    const byProvider: Record<string, { total: number; wins: number; winRate: number }> = {};
+    for (const s of signals) {
+      const p = s.aiProvider || "heuristic";
+      if (!byProvider[p]) byProvider[p] = { total: 0, wins: 0, winRate: 0 };
+      byProvider[p].total++;
+      if (s.outcome === "TP_HIT") byProvider[p].wins++;
+    }
+    for (const p of Object.keys(byProvider)) {
+      byProvider[p].winRate = Math.round((byProvider[p].wins / byProvider[p].total) * 100);
+    }
+
+    return { total, tpHit, slHit, expired, winRate, byProvider };
   }
 
   async getUserSettings(userId: string) {

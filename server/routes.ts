@@ -270,6 +270,13 @@ Respond ONLY with this JSON:
     res.json(signal);
   });
 
+  // Signal accuracy stats (win rate per provider)
+  app.get("/api/signals/stats", async (req: Request, res: Response) => {
+    const userId = (req.session as any)?.userId || DEMO_USER_ID;
+    const stats = await storage.getSignalStats(userId);
+    res.json(stats);
+  });
+
   // --- Positions ---
   app.get("/api/positions", async (req: Request, res: Response) => {
     const userId = (req.session as any)?.userId || DEMO_USER_ID;
@@ -281,6 +288,62 @@ Respond ONLY with this JSON:
     const userId = (req.session as any)?.userId || DEMO_USER_ID;
     const closed = await storage.getClosedPositions(userId);
     res.json(closed);
+  });
+
+  // Correlation exposure: detect open positions in correlated pairs
+  app.get("/api/positions/exposure", async (req: Request, res: Response) => {
+    const userId = (req.session as any)?.userId || DEMO_USER_ID;
+    const open = await storage.getOpenPositions(userId);
+    if (open.length < 2) return res.json({ warnings: [], totalUsdExposure: 0 });
+
+    // Correlation groups (pairs that move together vs USD)
+    const CORR_GROUPS: { label: string; pairs: string[]; threshold: number }[] = [
+      { label: "EUR/GBP/AUD USD-short block", pairs: ["EURUSD","GBPUSD","AUDUSD","NZDUSD"], threshold: 0.70 },
+      { label: "USD-long pairs (JPY/CAD/CHF)", pairs: ["USDJPY","USDCAD","USDCHF"], threshold: 0.65 },
+      { label: "Gold & EUR anti-USD", pairs: ["XAUUSD","EURUSD"], threshold: 0.70 },
+      { label: "GBP/JPY cross exposure", pairs: ["GBPJPY","GBPUSD","USDJPY"], threshold: 0.60 },
+    ];
+
+    const warnings: { group: string; positions: string[]; direction: string; risk: string }[] = [];
+    for (const group of CORR_GROUPS) {
+      const inGroup = open.filter(p => group.pairs.includes(p.symbol));
+      if (inGroup.length < 2) continue;
+
+      // Check if they're all in same USD direction
+      const longCount  = inGroup.filter(p => p.type === "BUY").length;
+      const shortCount = inGroup.filter(p => p.type === "SELL").length;
+      if (longCount >= 2 || shortCount >= 2) {
+        const dir = longCount >= 2 ? "LONG" : "SHORT";
+        const symbols = inGroup.map(p => p.symbol).join(", ");
+        warnings.push({
+          group: group.label,
+          positions: inGroup.map(p => p.symbol),
+          direction: dir,
+          risk: `${dir} ${symbols} — correlated exposure. USD move will impact ALL simultaneously.`,
+        });
+      }
+    }
+
+    // Total USD exposure (notional)
+    const totalLots = open.reduce((s, p) => s + (p.size || 0), 0);
+    res.json({ warnings, totalUsdExposure: parseFloat(totalLots.toFixed(2)), openCount: open.length });
+  });
+
+  // Close all open positions at market
+  app.post("/api/positions/close-all", async (req: Request, res: Response) => {
+    const userId = (req.session as any)?.userId || DEMO_USER_ID;
+    const { prices } = req.body; // { EURUSD: 1.0852, ... }
+    const open = await storage.getOpenPositions(userId);
+    const results = [];
+    for (const pos of open) {
+      const closePrice = prices?.[pos.symbol] || pos.currentPrice || pos.entryPrice;
+      const profit = closePrice && pos.entryPrice
+        ? (pos.type === "BUY" ? 1 : -1) * (closePrice - pos.entryPrice) * (pos.size || 0.1) * 100000
+        : 0;
+      const closed = await storage.closePosition(pos.id, closePrice, profit);
+      if (closed) results.push(closed);
+    }
+    res.json({ closed: results.length });
   });
 
   app.post("/api/positions", async (req: Request, res: Response) => {
@@ -894,6 +957,22 @@ Respond ONLY with this JSON:
     const expectancy = (wr * rr) - (1 - wr);
     const profitFactor = (wr * rr) / (1 - wr);
 
+    // ── Risk of Ruin at 30%, 50%, 80% drawdown thresholds ──────────────────────
+    const ruinAt30 = finalBalances.filter(b => b <= startBalance * 0.70).length;
+    const ruinAt50 = finalBalances.filter(b => b <= startBalance * 0.50).length;
+    const ruinAt80 = finalBalances.filter(b => b <= startBalance * 0.20).length;
+
+    // Max drawdown across all paths
+    let worstDrawdownPct = 0;
+    for (const path of paths) {
+      let peak = path[0];
+      for (const pt of path) {
+        if (pt > peak) peak = pt;
+        const dd = peak > 0 ? ((peak - pt) / peak) * 100 : 0;
+        if (dd > worstDrawdownPct) worstDrawdownPct = dd;
+      }
+    }
+
     res.json({
       paths: paths.slice(0, 20),
       stats: {
@@ -904,6 +983,12 @@ Respond ONLY with this JSON:
         worstCase: parseFloat(p10.toFixed(2)),
         bestCase: parseFloat(p90.toFixed(2)),
         medianReturn: parseFloat(((medianFinal - startBalance) / startBalance * 100).toFixed(1)),
+        ruin: {
+          at30pct: Math.round((ruinAt30 / numPaths) * 100),
+          at50pct: Math.round((ruinAt50 / numPaths) * 100),
+          at80pct: Math.round((ruinAt80 / numPaths) * 100),
+          worstDrawdownPct: parseFloat(worstDrawdownPct.toFixed(1)),
+        },
       },
     });
   });

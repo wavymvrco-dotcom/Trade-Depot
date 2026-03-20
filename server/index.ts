@@ -5,7 +5,7 @@ import { Pool } from "pg";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
-import { startAutoTradeWorker, startAlertWatcher } from "./autotrade";
+import { startAutoTradeWorker, startAlertWatcher, startSignalOutcomeWatcher } from "./autotrade";
 import { setupWebSocket } from "./ws";
 import { seedExpertKnowledge, seedInstitutionalKnowledge } from "./ai-knowledge";
 import { startPushDigest } from "./push";
@@ -86,6 +86,7 @@ app.use((req, res, next) => {
   seedInstitutionalKnowledge().catch(() => {});
   startAutoTradeWorker();
   startAlertWatcher();
+  startSignalOutcomeWatcher();
   startPushDigest();
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
