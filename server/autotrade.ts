@@ -8,10 +8,12 @@ let running = false;
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function pipSize(symbol: string) {
+  if (symbol.startsWith("XAU") || symbol.startsWith("XAG")) return 0.01;
   return symbol.includes("JPY") ? 0.01 : 0.0001;
 }
 
 function pipDollarValue(symbol: string, lots: number) {
+  if (symbol.startsWith("XAU") || symbol.startsWith("XAG")) return 1 * lots;
   const base = symbol.includes("JPY") ? 7 : 10;
   return base * lots;
 }
@@ -91,11 +93,12 @@ async function checkOpenPositions(prices: Record<string, { bid: number; ask: num
         { id: pos.id, type: pos.type, symbol: pos.symbol, entryPrice: pos.entryPrice, stopLoss: pos.stopLoss ?? null, takeProfit: pos.takeProfit ?? null },
         currentPrice
       );
+      const floatingProfit = calcProfit(pos.type, pos.entryPrice, currentPrice, pos.symbol, lots);
       if (newSL !== null) {
-        await storage.updatePosition(pos.id, { stopLoss: newSL, currentPrice });
+        await storage.updatePosition(pos.id, { stopLoss: newSL, currentPrice, profit: floatingProfit });
         console.log(`[AutoTrade] Trailing SL → ${newSL} for ${pos.symbol} (${pos.type})`);
       } else {
-        await storage.updatePosition(pos.id, { currentPrice });
+        await storage.updatePosition(pos.id, { currentPrice, profit: floatingProfit });
       }
 
       const sl = newSL ?? pos.stopLoss;
