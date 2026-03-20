@@ -153,7 +153,108 @@ const EXPERT_KNOWLEDGE: Array<{
   },
 ];
 
-// ─── Seed the knowledge base ──────────────────────────────────────────────────
+// ─── Institutional / Hedge-Fund Grade Knowledge ───────────────────────────────
+
+const INSTITUTIONAL_KNOWLEDGE: Array<{
+  category: string; title: string; content: string;
+  pairs?: string[]; confidence: number;
+}> = [
+  // ─── ICT / Smart Money ────────────────────────────────────────────────────
+  {
+    category: "ict_smc", confidence: 95,
+    title: "Order Block Entry Model",
+    content: "The highest-probability ICT setup: (1) identify bullish BOS (break of structure above prior swing high); (2) draw Fibonacci from the swing low to the high; (3) the last bearish candle before the impulse leg = the bullish order block; (4) wait for price to retrace to the OTE zone (0.618–0.79) which should coincide with the order block; (5) enter long with SL below the order block low; (6) target the next external liquidity (prior swing high). This models how banks re-accumulate positions after establishing a trend.",
+    pairs: ["EURUSD", "GBPUSD", "XAUUSD"],
+  },
+  {
+    category: "ict_smc", confidence: 93,
+    title: "Liquidity Sweep Reversal",
+    content: "When price sweeps above equal highs (buyside liquidity) or below equal lows (sellside liquidity) with a sharp wick then immediately closes back inside the prior range — this is a stop hunt by institutions filling orders. The reversal entry: enter in the OPPOSITE direction on the candle close back inside the range. SL: 5–10 pips beyond the wick extreme. Target: the opposing liquidity pool (equal highs if you went short after SSL sweep; equal lows if you went long after BSL sweep). Win rate on clean sweeps: ~68–72%.",
+  },
+  {
+    category: "ict_smc", confidence: 91,
+    title: "Fair Value Gap Fill Probability",
+    content: "FVGs (Fair Value Gaps / imbalances) fill with 83% statistical probability within 5 sessions across forex majors (based on historical ICT backtests on 4H charts). A bullish FVG: gap between candle 1 high and candle 3 low — acts as a magnet when price retraces. Use the 50% of the FVG as the precise entry, SL below the full FVG, TP at the next structural high. Stacked FVGs (two consecutive gaps same direction) have 91% fill probability. An FVG inside an order block = premium entry zone.",
+    pairs: ["EURUSD", "GBPUSD", "GBPJPY", "XAUUSD"],
+  },
+  {
+    category: "ict_smc", confidence: 89,
+    title: "IPDA Manipulation Phase Recognition",
+    content: "The Interbank Price Delivery Algorithm follows a predictable 4-phase cycle: Accumulation (ranging, low volatility, institutions building positions quietly) → Manipulation (stop hunt — the move that fools retail into the wrong direction) → Distribution (the real institutional move, fast and directional) → Reaccumulation/Reversal. The manipulation phase often happens in the Asian session or pre-London. By London Kill Zone (07:00–09:00 UTC), distribution begins. The key: DO NOT trade the manipulation spike. Wait for the close back and then enter in the distribution direction.",
+  },
+  {
+    category: "ict_smc", confidence: 87,
+    title: "Premium & Discount Zone Trading",
+    content: "Mark the range from the most recent swing low to swing high. The 0.5 Fibonacci level divides the range into Premium (above 0.5 = expensive) and Discount (below 0.5 = cheap). Institutional rule: BUY in discount zones (0.618–0.786 retracements), SELL in premium zones. Never buy at the top of a range or sell at the bottom. Combine with order blocks: a bullish OB in the discount zone = maximum institutional probability entry. A bearish OB in the premium zone = maximum institutional probability short.",
+  },
+  {
+    category: "ict_smc", confidence: 86,
+    title: "Kill Zone Session Trading",
+    content: "Institutional order flow concentrates in three daily kill zones: (1) London Kill Zone 07:00–09:00 UTC — highest manipulation and reversal setups; the Asian high or low is frequently swept here before the real move. (2) NY AM Kill Zone 13:00–15:00 UTC — often confirms or reverses London direction; most NFP-adjacent setups occur here. (3) London Close 15:30–16:30 UTC — position squaring creates predictable reversals. Outside these windows, avoid new positions. The Asian session creates liquidity pools (equal highs/lows) that London uses as manipulation targets.",
+  },
+
+  // ─── Quantitative Methods ─────────────────────────────────────────────────
+  {
+    category: "quant_method", confidence: 92,
+    title: "Cross-Sectional Momentum Ranking",
+    content: "Rank all tradeable pairs by their % change over the current session. Go LONG the top 1–2 performers and SHORT the bottom 1–2 performers. This cross-sectional momentum strategy has a documented Sharpe ratio of 1.2–1.8 in forex (higher than most directional strategies). The key: pairs in the top quartile continue outperforming in the next session with 62% probability. Pairs showing divergence from their correlated pairs (e.g., EURUSD up but GBPUSD flat) — the laggard is the higher-probability trade (mean reversion to correlation).",
+  },
+  {
+    category: "quant_method", confidence: 90,
+    title: "Statistical Mean Reversion Trigger",
+    content: "When a pair moves > 1.5% in a single session WITHOUT a scheduled fundamental catalyst (NFP, CPI, central bank decision), it has a 74% probability of retracing 38.2%–61.8% within the next 1–2 sessions. This is a z-score > 2.0 move versus the pair's historical daily ATR distribution. Entry: wait for momentum to slow (2–3 small-body candles at the extreme), then enter counter-trend. SL: 10 pips beyond the session extreme. TP: 50% retracement of the session move. Only valid with NO scheduled high-impact news.",
+  },
+  {
+    category: "quant_method", confidence: 88,
+    title: "Correlation Divergence Pair Trade",
+    content: "EURUSD and GBPUSD have 0.87 historical correlation. When their % moves diverge by > 0.4% in the same session (e.g., EURUSD +0.6% but GBPUSD +0.1%), the laggard (GBPUSD) has a 71% probability of closing the gap within 1 session. Trade: long the laggard, short the leader, dollar-neutral. This eliminates directional USD risk and captures the pure mean-reversion of the spread. Stop: the spread widens further by 0.3%. Target: spread narrows to < 0.1% (full convergence). Similarly applies: AUDUSD vs NZDUSD (0.91 correlation), EURUSD vs XAUUSD (0.72 correlation).",
+    pairs: ["EURUSD", "GBPUSD", "AUDUSD"],
+  },
+  {
+    category: "quant_method", confidence: 85,
+    title: "Volatility Regime Filter",
+    content: "Measure current session ATR vs the 20-session average ATR: Ratio < 0.5 = low volatility regime (trade mean reversion, OBs, FVGs; avoid breakouts). Ratio 0.5–1.5 = normal regime (all strategies apply). Ratio > 1.5 = high volatility regime (momentum only, widen stops 50%, avoid fade/counter-trend). In high-volatility regimes, OBs and FVGs are less reliable because the algorithm is in 'news delivery' mode — price moves to distant liquidity targets without respecting nearby structure. During major news (NFP day), volatility regime is always HIGH — adjust or abstain.",
+  },
+
+  // ─── Global Macro ─────────────────────────────────────────────────────────
+  {
+    category: "macro_analysis", confidence: 94,
+    title: "DXY Dollar Index as Macro Compass",
+    content: "The US Dollar Index (DXY) is the single most important macro tool for forex traders. DXY composition: EUR 57.6%, JPY 13.6%, GBP 11.9%, CAD 9.1%, SEK 4.2%, CHF 3.6%. A 0.5% DXY move implies: EURUSD moves ~0.45%, GBPUSD ~0.35%, USDJPY ~0.35%, AUDUSD ~0.3%, XAUUSD ~$8–12. Before any trade on a USD pair, determine DXY momentum. If DXY is in a clear uptrend, only take USD-long setups (short EURUSD, short GBPUSD, long USDJPY). Fighting DXY momentum is the most common institutional mistake avoided by pros.",
+  },
+  {
+    category: "macro_analysis", confidence: 92,
+    title: "Bond Yield Currency Matrix",
+    content: "Currency values are fundamentally driven by interest rate differentials between countries. The yield spread between two countries' 2yr government bonds predicts FX direction with 6–12 month lag. For day/swing trading: US 10yr yield rising → USDJPY bullish (carry inflow), XAUUSD bearish (real yield competes with gold). US-EU 2yr spread widening → EURUSD bearish. US-UK 2yr spread widening → GBPUSD bearish. When yield curve inverts (2yr > 10yr) — recession probability spikes, risk-off intensifies: sell AUD, buy JPY and Gold. Monitor 10yr yields every session as a pre-trade macro check.",
+    pairs: ["USDJPY", "EURUSD", "GBPUSD", "XAUUSD"],
+  },
+  {
+    category: "macro_analysis", confidence: 89,
+    title: "Central Bank Divergence Trading",
+    content: "The most powerful and sustained currency trends come from central bank policy divergence. When the Fed is hiking while ECB is holding → USD strengthens, EURUSD falls (trend can last 6–18 months). When BoJ holds ultra-loose while Fed hikes → USDJPY rallies (carry trade). When BoE is hawkish vs ECB dovish → EURGBP falls, GBP outperforms EUR. How to use: (1) Determine which central bank is most hawkish vs most dovish. (2) Go long the hawkish currency, short the dovish. (3) Use daily timeframe OBs as entries to align technical with fundamental. This is the backbone of macro hedge fund FX positioning.",
+    pairs: ["EURUSD", "USDJPY", "GBPUSD"],
+  },
+  {
+    category: "macro_analysis", confidence: 87,
+    title: "Risk-On / Risk-Off Regime Matrix",
+    content: "Risk-ON signals: S&P 500 +0.5%+, VIX below 20 and falling, credit spreads tightening, DXY softening. In risk-ON: BUY AUD, NZD, GBP, EUR; SELL JPY, CHF; Gold is mixed (may fall with DXY). Risk-OFF signals: S&P 500 -0.5%+, VIX above 20 and rising, credit spreads widening, DXY firming. In risk-OFF: BUY JPY, CHF, Gold; SELL AUD, NZD, GBP; EURUSD direction depends on whether USD or EUR fear dominates. USDJPY is the real-time risk barometer: USDJPY falling fast = risk-OFF intensifying. Use the current USDJPY % change as your session risk filter before entering commodity currencies.",
+    pairs: ["USDJPY", "AUDUSD", "XAUUSD"],
+  },
+
+  // ─── Market Microstructure ────────────────────────────────────────────────
+  {
+    category: "microstructure", confidence: 88,
+    title: "Stop Cascade Identification & Exploitation",
+    content: "Stop cascades occur when price breaks a key level (swing high/low, round number) and triggers a chain of stop-loss orders, creating a self-reinforcing momentum spike. Recognition: very fast move (3–5× normal candle size) through a key level, often with widening spread. Two strategies: (1) Momentum — enter in the cascade direction immediately after the break for a fast 20–40 pip scalp before exhaustion; exit before momentum stalls. (2) Reversal — after the cascade, price often snaps back 60–80% within 1–2 candles. Enter the snap-back after the first retracement candle closes. Stop: beyond the cascade wick. This is extremely high-risk; only trade with confirmed order flow.",
+  },
+  {
+    category: "microstructure", confidence: 86,
+    title: "Spread Analysis as Institutional Signal",
+    content: "Spread behaviour reveals institutional intent before price moves. Spread tightening during a retracement = institutions absorbing, ready to continue trend (continuation signal). Spread widening during a move = institutions stepping back — move may be exhausting (reversal warning). Spread widening at a key level WITHOUT price movement = large resting orders blocking the move (strong support/resistance). Before NFP and FOMC, spreads widen 2–8×: this is market maker risk management — DO NOT enter new positions. After the initial news spike (2–3 minutes), spreads normalize and the real directional move often begins.",
+  },
+];
+
+// ─── Seed expert knowledge base ───────────────────────────────────────────────
 export async function seedExpertKnowledge(): Promise<void> {
   try {
     const existing = await db.select({ id: aiKnowledge.id }).from(aiKnowledge).limit(1);
@@ -178,6 +279,34 @@ export async function seedExpertKnowledge(): Promise<void> {
   }
 }
 
+// ─── Seed institutional / hedge-fund knowledge ────────────────────────────────
+export async function seedInstitutionalKnowledge(): Promise<void> {
+  try {
+    const existing = await db.select({ id: aiKnowledge.id })
+      .from(aiKnowledge)
+      .where(eq(aiKnowledge.source, "institutional"))
+      .limit(1);
+    if (existing.length > 0) return; // Already seeded
+
+    for (const k of INSTITUTIONAL_KNOWLEDGE) {
+      await db.insert(aiKnowledge).values({
+        category: k.category,
+        title: k.title,
+        content: k.content,
+        source: "institutional",
+        confidence: k.confidence,
+        successCount: 0,
+        failureCount: 0,
+        pairs: k.pairs ?? null,
+        isActive: true,
+      });
+    }
+    console.log(`[AI Knowledge] Seeded ${INSTITUTIONAL_KNOWLEDGE.length} institutional lessons (ICT/SMC, quant, macro, microstructure)`);
+  } catch (e: any) {
+    console.error("[AI Knowledge] Institutional seed error:", e.message);
+  }
+}
+
 // ─── Get relevant knowledge for a symbol ─────────────────────────────────────
 export async function getRelevantKnowledge(symbol: string): Promise<string> {
   try {
@@ -187,12 +316,24 @@ export async function getRelevantKnowledge(symbol: string): Promise<string> {
 
     const relevant = all.filter(k =>
       !k.pairs || k.pairs.length === 0 || k.pairs.includes(symbol)
-    ).slice(0, 8); // Top 8 relevant lessons
+    );
 
-    if (relevant.length === 0) return "";
+    // Prioritise: institutional first, then expert, then learned — cap at 15
+    const institutional = relevant.filter(k => k.source === "institutional").slice(0, 6);
+    const expert       = relevant.filter(k => k.source === "expert").slice(0, 6);
+    const learned      = relevant.filter(k => k.source === "trade_review").slice(0, 3);
+    const selected     = [...institutional, ...expert, ...learned].slice(0, 15);
 
-    return relevant.map(k =>
-      `[${k.category.toUpperCase()} — "${k.title}" | confidence ${k.confidence}%]\n${k.content}`
+    if (selected.length === 0) return "";
+
+    const sourceLabel: Record<string, string> = {
+      institutional: "INSTITUTIONAL",
+      expert: "EXPERT",
+      trade_review: "LEARNED",
+    };
+
+    return selected.map(k =>
+      `[${sourceLabel[k.source ?? ""] ?? k.category.toUpperCase()} — "${k.title}" | confidence ${k.confidence}%]\n${k.content}`
     ).join("\n\n");
   } catch {
     return "";

@@ -7,7 +7,7 @@ import { serveStatic } from "./static";
 import { createServer } from "http";
 import { startAutoTradeWorker, startAlertWatcher } from "./autotrade";
 import { setupWebSocket } from "./ws";
-import { seedExpertKnowledge } from "./ai-knowledge";
+import { seedExpertKnowledge, seedInstitutionalKnowledge } from "./ai-knowledge";
 import { startPushDigest } from "./push";
 
 const app = express();
@@ -83,6 +83,7 @@ app.use((req, res, next) => {
   await registerRoutes(httpServer, app);
   setupWebSocket(httpServer);
   seedExpertKnowledge().catch(() => {});
+  seedInstitutionalKnowledge().catch(() => {});
   startAutoTradeWorker();
   startAlertWatcher();
   startPushDigest();

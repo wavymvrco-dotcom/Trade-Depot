@@ -890,6 +890,219 @@ const LEVELS: Level[] = [
       },
     ],
   },
+  {
+    id: "institutional", label: "Institutional", color: "text-violet-400", bg: "bg-violet-500/10 border-violet-500/25",
+    icon: Building2,
+    topics: [
+      {
+        id: "ict-smc", title: "ICT & Smart Money Concepts",
+        subtopics: [
+          {
+            id: "ms-delivery", title: "Market Structure & Delivery", mins: 8,
+            content: (
+              <div className="space-y-3 text-sm leading-relaxed text-foreground/90">
+                <p>Smart Money Concepts (SMC) — popularised by ICT (Inner Circle Trader) — teaches that institutional traders leave footprints in price action through repeatable delivery mechanisms. Understanding these patterns gives you an edge over the 95% trading retail strategies.</p>
+                <div className="space-y-2">
+                  {[
+                    { t: "Break of Structure (BOS)", d: "A BOS occurs when price takes out a previous swing high (bullish BOS) or swing low (bearish BOS). It confirms that the current trend is continuing — smart money is still delivering price in that direction." },
+                    { t: "Change of Character (CHoCH)", d: "The FIRST break against the prevailing structure. A bearish CHoCH occurs when price takes out the last significant swing low in an uptrend. It does NOT confirm reversal alone — it's a warning sign, not a trading trigger by itself." },
+                    { t: "Premium / Discount Arrays", d: "Price is always in a premium (above the 50% midpoint of a swing) or discount (below 50%). Smart money buys in discount and sells in premium. Always identify the swing range and the equilibrium level before entering." },
+                    { t: "Inducement (IDM)", d: "Before a true reversal, institutions must induce retail traders to enter the wrong direction. A small liquidity grab below/above a minor swing — just before the real move — is the inducement. It's the fake-out before the real move." },
+                  ].map(x => (
+                    <div key={x.t} className="flex gap-2.5 p-2.5 bg-muted/20 rounded-lg border border-border/50">
+                      <span className="font-semibold text-violet-400 text-xs w-44 shrink-0 mt-0.5">{x.t}</span>
+                      <span className="text-muted-foreground text-xs leading-relaxed">{x.d}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ),
+            takeaways: ["BOS confirms trend continuation; CHoCH is the first reversal warning", "Always trade in discount (buys) or premium (sells) relative to a swing", "IDM induces retail before the real institutional move", "Price delivers in opposing directions to collect liquidity before continuing"],
+          },
+          {
+            id: "order-blocks", title: "Order Blocks & FVGs", mins: 7,
+            content: (
+              <div className="space-y-3 text-sm leading-relaxed text-foreground/90">
+                <p>Order blocks and Fair Value Gaps are the highest-probability entry zones in ICT methodology — they represent the exact candles where institutional traders placed their original orders.</p>
+                <div className="space-y-2">
+                  {[
+                    { t: "Bullish Order Block", d: "The last bearish (down) candle immediately before a significant bullish impulse move. This is where smart money placed their bulk buy orders. Price often returns to this candle to re-accumulate before continuing higher. Enter on the retest of the OB body with a tight SL below." },
+                    { t: "Bearish Order Block", d: "The last bullish (up) candle immediately before a significant bearish impulse move. Smart money distribution zone. Price returns here to redistribute before falling further. Enter shorts on the retest." },
+                    { t: "Fair Value Gap (FVG / Imbalance)", d: "A 3-candle pattern where candle 1's wick and candle 3's wick do not overlap candle 2. This gap represents a price inefficiency — price was delivered too fast, leaving unfilled orders. Price almost always returns to fill FVGs before continuing." },
+                    { t: "Breaker Block", d: "A failed order block that gets taken out. When price sweeps through an OB and continues, that original OB becomes a breaker — it now acts as a resistance (former bullish OB becomes bearish resistance after BOS failure)." },
+                  ].map(x => (
+                    <div key={x.t} className="flex gap-2.5 p-2.5 bg-muted/20 rounded-lg border border-border/50">
+                      <span className="font-semibold text-violet-400 text-xs w-44 shrink-0 mt-0.5">{x.t}</span>
+                      <span className="text-muted-foreground text-xs leading-relaxed">{x.d}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ),
+            takeaways: ["Bullish OB = last bearish candle before a bullish impulse", "FVGs are nearly always filled before price continues", "Breakers form when OBs are violated — they flip to opposing magnets", "Stack OB + FVG confluence for highest-probability entries"],
+          },
+          {
+            id: "ote", title: "OTE & Liquidity Concepts", mins: 6,
+            content: (
+              <div className="space-y-3 text-sm leading-relaxed text-foreground/90">
+                <p>ICT's entry methodology centres around two concepts: the Optimal Trade Entry (OTE) zone and liquidity pools — the fuel that drives institutional price delivery.</p>
+                <div className="space-y-2">
+                  {[
+                    { t: "Optimal Trade Entry (OTE)", d: "The 0.618 to 0.79 (79%) Fibonacci retracement of a confirmed swing. After a BOS, price typically retraces to this zone before continuing. This is where smart money re-enters with the best R:R. A 2:1 minimum R:R from OTE entry to the previous swing is standard." },
+                    { t: "Equal Highs / Lows (EQH/EQL)", d: "Two or more swing highs/lows at approximately the same level. These represent a pool of stop-loss orders. Institutions specifically target these levels to harvest liquidity before reversing. If you see EQH forming, expect a sweep above before any real move lower." },
+                    { t: "BSL / SSL (Buy/Sell Side Liquidity)", d: "BSL sits above swing highs (buy stops of shorts, stop-losses of bears). SSL sits below swing lows (stop-losses of longs). Smart money MUST move price to these levels to accumulate or distribute large positions against retail traders' stops." },
+                    { t: "Kill Zones", d: "Specific time windows with highest institutional activity: London Open (2–5 AM EST), New York Open (7–10 AM EST), London Close (10 AM–12 PM EST). These are the highest-probability windows for OTE entries. Avoid trading outside kill zones for setups." },
+                  ].map(x => (
+                    <div key={x.t} className="flex gap-2.5 p-2.5 bg-muted/20 rounded-lg border border-border/50">
+                      <span className="font-semibold text-violet-400 text-xs w-44 shrink-0 mt-0.5">{x.t}</span>
+                      <span className="text-muted-foreground text-xs leading-relaxed">{x.d}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ),
+            takeaways: ["OTE is the 0.618–0.79 Fibonacci zone after a BOS — the best R:R entry", "Equal highs/lows are liquidity targets — expect sweeps before reversals", "BSL and SSL are the engine of institutional price delivery", "Only trade in Kill Zones (London/New York opens) for highest-probability ICT setups"],
+          },
+        ],
+      },
+      {
+        id: "quant-strategies", title: "Quantitative Strategies",
+        subtopics: [
+          {
+            id: "momentum-factor", title: "Cross-Sectional Momentum", mins: 6,
+            content: (
+              <div className="space-y-3 text-sm leading-relaxed text-foreground/90">
+                <p>The momentum factor is one of the most documented and persistent anomalies in financial markets — first formally described by Jegadeesh & Titman (1993). It works in forex, equities, and commodities.</p>
+                <p>The core principle: rank all instruments in your universe by their trailing 1–12 month returns. <strong>Long the top quintile. Short (or avoid) the bottom quintile.</strong> Rebalance periodically. The spread generates consistent positive expected value.</p>
+                <div className="bg-muted/30 rounded-lg p-3 border border-border">
+                  <p className="font-semibold text-xs mb-2 text-violet-400">Why does momentum persist?</p>
+                  <ul className="text-xs space-y-1 text-muted-foreground">
+                    <li>→ Slow institutional repositioning (large funds can't move instantly)</li>
+                    <li>→ Anchoring bias (investors anchor to old prices, underreact to new trends)</li>
+                    <li>→ Herding behaviour (late-cycle momentum attracts more capital)</li>
+                    <li>→ Trend-following CTAs amplify moves by design</li>
+                  </ul>
+                </div>
+                <p>In forex, apply this by ranking pairs by 20-day return. The strongest pairs continue trending; weakest continue falling. Combine with DXY direction for highest conviction.</p>
+              </div>
+            ),
+            takeaways: ["Momentum is one of the most documented market anomalies since 1993", "Rank instruments by trailing return; long top, avoid/short bottom", "Momentum persists due to institutional slow-repositioning and anchoring bias", "In forex, combine cross-sectional momentum ranking with DXY direction"],
+          },
+          {
+            id: "stat-arb", title: "Statistical Arbitrage & Mean Reversion", mins: 5,
+            content: (
+              <div className="space-y-3 text-sm leading-relaxed text-foreground/90">
+                <p>Mean reversion strategies exploit the statistical tendency of correlated asset pairs to revert after diverging from their historical relationship. The z-score measures how far the spread is from its mean in standard deviations.</p>
+                <div className="bg-primary/8 rounded-lg p-3 border border-primary/20 mb-3">
+                  <p className="font-semibold text-xs mb-1 text-primary">Z-score formula</p>
+                  <p className="text-xs font-mono text-foreground/80">z = (current_spread − mean_spread) / std_dev</p>
+                  <p className="text-xs text-muted-foreground mt-1">Enter when |z| &gt; 2.0 (2 standard deviations). Exit when |z| &lt; 0.5 (near mean). Stop at |z| = 3.0.</p>
+                </div>
+                <p>Classic forex pairs for mean reversion: EUR/USD vs GBP/USD (both USD-base correlated), AUD/USD vs NZD/USD (commodity currency bloc), EUR/GBP in range-bound conditions.</p>
+                <p>Key risk: <strong>regime change</strong>. Correlated pairs can structurally decouple (e.g. Brexit decoupled GBP from EUR). Always monitor correlation on a rolling 60-day basis, not just historical.</p>
+              </div>
+            ),
+            takeaways: ["Z-score >2.0 signals mean reversion entry; exit at <0.5", "Best forex pairs: EUR/USD vs GBP/USD, AUD/USD vs NZD/USD", "Regime change can permanently decouple correlated pairs — monitor rolling correlation", "Always define stops at z-score = 3.0 to prevent holding a diverging pair indefinitely"],
+          },
+        ],
+      },
+      {
+        id: "global-macro", title: "Global Macro & Intermarket",
+        subtopics: [
+          {
+            id: "dxy-correlations", title: "DXY & Currency Correlations", mins: 5,
+            content: (
+              <div className="space-y-3 text-sm leading-relaxed text-foreground/90">
+                <p>The US Dollar Index (DXY) is the single most important macro tool for forex traders. It measures USD strength against a basket: EUR (57.6%), JPY (13.6%), GBP (11.9%), CAD (9.1%), SEK (4.2%), CHF (3.6%).</p>
+                <div className="space-y-2">
+                  {[
+                    { pair: "EUR/USD", corr: "−0.90 to −0.95", note: "Nearly perfect inverse. DXY up = EUR/USD down, always." },
+                    { pair: "GBP/USD", corr: "−0.80 to −0.88", note: "Strong inverse. GBP also affected by UK data independently." },
+                    { pair: "USD/JPY", corr: "+0.80 to +0.90", note: "Positive. DXY up = USD/JPY up. Also driven by US yield differential." },
+                    { pair: "XAU/USD (Gold)", corr: "−0.70 to −0.85", note: "DXY up = Gold pressure. Breaks down in risk-off crisis (gold rises despite USD)." },
+                  ].map(x => (
+                    <div key={x.pair} className="flex gap-2.5 p-2 bg-muted/20 rounded border border-border/40">
+                      <span className="font-bold text-violet-400 text-xs w-28 shrink-0">{x.pair}</span>
+                      <span className="text-green-400 text-xs w-24 shrink-0 font-mono">{x.corr}</span>
+                      <span className="text-muted-foreground text-xs">{x.note}</span>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">Rule: always check DXY trend before entering any major USD pair. Trading against DXY momentum is low-conviction.</p>
+              </div>
+            ),
+            takeaways: ["DXY measures USD vs 6 currencies; EUR is 57.6% of the index", "EUR/USD has ~−0.92 correlation with DXY — nearly always inverse", "USD/JPY is positively correlated with DXY and US 10yr yields", "Gold breaks DXY correlation in risk-off crises — monitor both"],
+          },
+          {
+            id: "bond-yield-fx", title: "Yield Curves & Carry Trades", mins: 6,
+            content: (
+              <div className="space-y-3 text-sm leading-relaxed text-foreground/90">
+                <p>Government bond yields are the primary driver of long-term currency trends. When a country's yields rise relative to others, capital flows in to capture higher returns, bidding up its currency.</p>
+                <div className="bg-muted/30 rounded-lg p-3 border border-border mb-3">
+                  <p className="font-semibold text-xs mb-2 text-violet-400">Key Yield Relationships</p>
+                  <div className="space-y-1 text-xs text-muted-foreground">
+                    <p>→ <strong className="text-foreground">US 10yr ↑</strong> → USD/JPY ↑ (strongest yield/FX relationship)</p>
+                    <p>→ <strong className="text-foreground">US−EU 2yr spread ↑</strong> → EUR/USD ↓ (rate differential drives direction)</p>
+                    <p>→ <strong className="text-foreground">Inverted yield curve</strong> → recession risk → risk-off → JPY/CHF/Gold strengthen</p>
+                    <p>→ <strong className="text-foreground">Steepening curve</strong> → growth optimism → risk-on → AUD/NZD/EM FX outperform</p>
+                  </div>
+                </div>
+                <p><strong>Carry trade:</strong> Borrow in a low-yield currency (JPY, CHF at near-0%) and invest in a high-yield currency (USD, AUD, NZD, BRL). You earn the interest rate differential daily. Risk: sharp JPY/CHF rallies (carry unwind) during risk-off events.</p>
+                <p>The 2024 JPY carry unwind (August 2024) caused USD/JPY to drop 10% in days as hedge funds rushed to close carry positions simultaneously — a reminder that carry trades can reverse catastrophically.</p>
+              </div>
+            ),
+            takeaways: ["Yield differentials are the primary engine of long-term FX trends", "US 10yr yield is most strongly correlated with USD/JPY", "Inverted yield curve signals recession risk and JPY/CHF strength", "Carry trades are profitable but face sudden violent unwinds in risk-off events"],
+          },
+        ],
+      },
+      {
+        id: "order-flow-micro", title: "Order Flow & Microstructure",
+        subtopics: [
+          {
+            id: "bid-ask-depth", title: "Order Book & Depth of Market", mins: 5,
+            content: (
+              <div className="space-y-3 text-sm leading-relaxed text-foreground/90">
+                <p>Order flow analysis reads the actual buy and sell orders flowing through the market in real-time, rather than just the resulting price. It's the closest you can get to seeing what institutions are actually doing.</p>
+                <div className="space-y-2">
+                  {[
+                    { t: "Bid/Ask Spread", d: "The spread between best buy (bid) and sell (ask) price. Tight spread = high liquidity, institutional support. Widening spread = uncertainty or low liquidity. Spread spikes before news events represent market maker risk management." },
+                    { t: "Iceberg Orders", d: "Large institutional orders displayed only partially (e.g. 100 lots showing, 5,000 lots behind it). They appear as consistent resting orders at a price level that keep getting partially filled. Price struggles to break through iceberg levels — they act as strong S/R." },
+                    { t: "Volume Profile", d: "Shows how much volume traded at each price level over a period. Point of Control (POC) = the price with highest volume — institutions traded most here. Value Area High/Low = 70% of volume range. Price returns to these levels frequently." },
+                    { t: "Delta", d: "Cumulative Delta = net difference between buys at ask (aggressor buyers) vs sells at bid (aggressor sellers). Rising price with negative delta = institutions selling into retail buying — bearish divergence, expect reversal." },
+                  ].map(x => (
+                    <div key={x.t} className="flex gap-2.5 p-2.5 bg-muted/20 rounded-lg border border-border/50">
+                      <span className="font-semibold text-violet-400 text-xs w-36 shrink-0 mt-0.5">{x.t}</span>
+                      <span className="text-muted-foreground text-xs leading-relaxed">{x.d}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ),
+            takeaways: ["Spread widening signals institutional risk management and low-conviction price", "Iceberg orders create invisible S/R — watch for price repeatedly stalling", "Volume Profile POC is the fairest value price — markets revisit it frequently", "Negative cumulative delta during rally = institutional distribution — bearish warning"],
+          },
+          {
+            id: "cumulative-delta", title: "Delta Divergence & Absorption", mins: 5,
+            content: (
+              <div className="space-y-3 text-sm leading-relaxed text-foreground/90">
+                <p>Delta divergence is one of the most powerful microstructure signals. When price moves in one direction but the order flow tells a different story, institutions are quietly positioning against the visible move.</p>
+                <div className="bg-muted/30 rounded-lg p-3 border border-border mb-3">
+                  <p className="font-semibold text-xs mb-2 text-violet-400">Key Delta Divergence Patterns</p>
+                  <div className="space-y-1.5 text-xs">
+                    <div className="flex gap-2"><span className="text-red-400 font-bold w-32 shrink-0">Price up, Delta ↓</span><span className="text-muted-foreground">Bearish: institutions selling into retail buying. Reversal likely.</span></div>
+                    <div className="flex gap-2"><span className="text-green-400 font-bold w-32 shrink-0">Price down, Delta ↑</span><span className="text-muted-foreground">Bullish: institutions buying into retail selling. Reversal likely.</span></div>
+                    <div className="flex gap-2"><span className="text-blue-400 font-bold w-32 shrink-0">Absorption</span><span className="text-muted-foreground">Large aggressive orders fail to move price — opposing institutions absorbing every hit.</span></div>
+                    <div className="flex gap-2"><span className="text-orange-400 font-bold w-32 shrink-0">Exhaustion</span><span className="text-muted-foreground">Very large delta spike that fails to produce new price high/low — buying/selling exhaustion.</span></div>
+                  </div>
+                </div>
+                <p>Absorption is the highest-conviction microstructure signal: when large market orders are being relentlessly absorbed at a price level without moving it, a massive resting institutional order is there. Price will eventually either break it with enormous force or reverse sharply.</p>
+              </div>
+            ),
+            takeaways: ["Price up + delta down = institutional distribution into retail buying", "Price down + delta up = institutional accumulation into retail selling", "Absorption = large resting orders blocking price — high-conviction S/R", "Exhaustion spikes (huge delta, no new extreme) signal the end of a move"],
+          },
+        ],
+      },
+    ],
+  },
 ];
 
 // ─── Progress tracking ─────────────────────────────────────────────────────────
@@ -1113,6 +1326,7 @@ export default function Learn() {
   const [progress, setProgress] = useState<Record<string, boolean>>(getProgress);
   const [search, setSearch] = useState("");
   const [filterLevel, setFilterLevel] = useState<string | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
 
   const { total, completed } = useMemo(() => getTotalCounts(), [progress]);
   const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
@@ -1150,120 +1364,128 @@ export default function Learn() {
     <AppLayout>
       <div className="flex h-full overflow-hidden">
         {/* ── Left Sidebar ── */}
-        <aside className="w-64 shrink-0 border-r border-border flex flex-col bg-card/30 overflow-hidden">
+        <aside className={cn("shrink-0 border-r border-border flex flex-col bg-card/30 overflow-hidden transition-all duration-200", sidebarOpen ? "w-64" : "w-10")}>
           {/* Header */}
-          <div className="p-4 border-b border-border shrink-0">
-            <div className="flex items-center gap-2 mb-3">
-              <BookOpen className="w-4 h-4 text-primary" />
-              <span className="font-bold text-sm">Trading Library</span>
-            </div>
-            {/* Progress bar */}
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-[11px]">
-                <span className="text-muted-foreground">{completed}/{total} lessons</span>
-                <span className={cn("font-bold", pct === 100 ? "text-green-400" : "text-primary")}>{pct}%</span>
-              </div>
-              <div className="h-1.5 bg-muted rounded-full overflow-hidden">
-                <motion.div className="h-full bg-gradient-to-r from-primary to-accent rounded-full" animate={{ width: `${pct}%` }} transition={{ duration: 0.5 }} />
-              </div>
-            </div>
-            {/* Search */}
-            <div className="relative mt-3">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
-              <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search topics…" className="h-8 pl-8 text-xs bg-background/60" />
-            </div>
-          </div>
-
-          {/* Nav */}
-          <div className="flex-1 overflow-y-auto py-2">
-            {/* Search results */}
-            {searchResults !== null ? (
-              <div className="px-2 space-y-0.5">
-                {searchResults.length === 0 ? (
-                  <p className="text-xs text-muted-foreground text-center py-4">No results</p>
-                ) : searchResults.map(({ level, topic, sub }) => (
-                  <button key={sub.id}
-                    onClick={() => { setSelectedId(sub.id); setSearch(""); }}
-                    className={cn("w-full text-left px-2 py-2 rounded-lg text-xs transition-colors", selectedId === sub.id ? "bg-primary/15 text-primary" : "hover:bg-muted/50")}>
-                    <p className="font-semibold">{sub.title}</p>
-                    <p className="text-muted-foreground">{topic.title}</p>
+          <div className={cn("border-b border-border shrink-0", sidebarOpen ? "p-4" : "p-2 flex justify-center")}>
+            {sidebarOpen ? (
+              <div>
+                <div className="flex items-center gap-2 mb-3">
+                  <BookOpen className="w-4 h-4 text-primary" />
+                  <span className="font-bold text-sm flex-1">Trading Library</span>
+                  <button onClick={() => setSidebarOpen(false)} className="text-muted-foreground hover:text-foreground transition-colors" title="Collapse sidebar">
+                    <PanelLeftClose className="w-4 h-4" />
                   </button>
-                ))}
+                </div>
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-[11px]">
+                    <span className="text-muted-foreground">{completed}/{total} lessons</span>
+                    <span className={cn("font-bold", pct === 100 ? "text-green-400" : "text-primary")}>{pct}%</span>
+                  </div>
+                  <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+                    <motion.div className="h-full bg-gradient-to-r from-primary to-accent rounded-full" animate={{ width: `${pct}%` }} transition={{ duration: 0.5 }} />
+                  </div>
+                </div>
+                <div className="relative mt-3">
+                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+                  <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search topics…" className="h-8 pl-8 text-xs bg-background/60" />
+                </div>
               </div>
             ) : (
-              LEVELS.map(level => (
-                <div key={level.id} className="mb-1">
-                  {/* Level header */}
-                  <button
-                    onClick={() => setExpandedLevels(p => ({ ...p, [level.id]: !p[level.id] }))}
-                    className="w-full flex items-center gap-2 px-3 py-2 hover:bg-muted/30 transition-colors"
-                  >
-                    <level.icon className={cn("w-3.5 h-3.5 shrink-0", level.color)} />
-                    <span className={cn("font-bold text-xs flex-1 text-left", level.color)}>{level.label}</span>
-                    {expandedLevels[level.id] ? <ChevronDown className="w-3 h-3 text-muted-foreground" /> : <ChevronRight className="w-3 h-3 text-muted-foreground" />}
-                  </button>
-
-                  <AnimatePresence>
-                    {expandedLevels[level.id] && (
-                      <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                        {level.topics.map(topic => {
-                          const topicRead = topic.subtopics.filter(s => progress[s.id]).length;
-                          return (
-                            <div key={topic.id} className="ml-2">
-                              {/* Topic header */}
-                              <button
-                                onClick={() => setExpandedTopics(p => ({ ...p, [topic.id]: !p[topic.id] }))}
-                                className="w-full flex items-center gap-1.5 px-2 py-1.5 hover:bg-muted/30 rounded-lg text-left transition-colors"
-                              >
-                                {expandedTopics[topic.id] ? <ChevronDown className="w-3 h-3 text-muted-foreground shrink-0" /> : <ChevronRight className="w-3 h-3 text-muted-foreground shrink-0" />}
-                                <span className="text-xs font-semibold flex-1 text-foreground/80 leading-snug">{topic.title}</span>
-                                {topicRead > 0 && <span className="text-[10px] text-muted-foreground shrink-0">{topicRead}/{topic.subtopics.length}</span>}
-                              </button>
-
-                              <AnimatePresence>
-                                {expandedTopics[topic.id] && (
-                                  <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden ml-4">
-                                    {topic.subtopics.map(sub => (
-                                      <button key={sub.id}
-                                        onClick={() => setSelectedId(sub.id)}
-                                        className={cn("w-full text-left px-2 py-1.5 rounded-lg text-xs flex items-center gap-2 transition-colors group",
-                                          selectedId === sub.id ? "bg-primary/15 text-primary" : "hover:bg-muted/30 text-muted-foreground hover:text-foreground"
-                                        )}
-                                      >
-                                        {progress[sub.id]
-                                          ? <CheckCircle2 className="w-3 h-3 text-green-500 shrink-0" />
-                                          : <Circle className="w-3 h-3 shrink-0 opacity-40" />}
-                                        <span className="flex-1 leading-snug">{sub.title}</span>
-                                        <span className="text-[10px] opacity-50 shrink-0 flex items-center gap-0.5">
-                                          <Clock className="w-2.5 h-2.5" />{sub.mins}m
-                                        </span>
-                                      </button>
-                                    ))}
-                                  </motion.div>
-                                )}
-                              </AnimatePresence>
-                            </div>
-                          );
-                        })}
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-              ))
+              <button onClick={() => setSidebarOpen(true)} className="text-muted-foreground hover:text-foreground transition-colors" title="Expand sidebar">
+                <PanelLeftOpen className="w-4 h-4" />
+              </button>
             )}
           </div>
 
-          {/* Calculators shortcut */}
-          <div className="shrink-0 p-3 border-t border-border">
-            <button
-              onClick={() => setSelectedId("__calculators__")}
-              className={cn("w-full flex items-center gap-2 px-3 py-2.5 rounded-lg text-xs font-semibold transition-colors", selectedId === "__calculators__" ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-muted/50 hover:text-foreground")}
-              data-testid="sidebar-calculators"
-            >
-              <Calculator className="w-4 h-4 shrink-0" />
-              Trading Calculators
-            </button>
-          </div>
+          {/* Nav — only rendered when sidebar is open */}
+          {sidebarOpen && (
+            <div className="flex-1 overflow-y-auto py-2">
+              {searchResults !== null ? (
+                <div className="px-2 space-y-0.5">
+                  {searchResults.length === 0 ? (
+                    <p className="text-xs text-muted-foreground text-center py-4">No results</p>
+                  ) : searchResults.map(({ level, topic, sub }) => (
+                    <button key={sub.id}
+                      onClick={() => { setSelectedId(sub.id); setSearch(""); }}
+                      className={cn("w-full text-left px-2 py-2 rounded-lg text-xs transition-colors", selectedId === sub.id ? "bg-primary/15 text-primary" : "hover:bg-muted/50")}>
+                      <p className="font-semibold">{sub.title}</p>
+                      <p className="text-muted-foreground">{topic.title}</p>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                LEVELS.map(level => (
+                  <div key={level.id} className="mb-1">
+                    <button
+                      onClick={() => setExpandedLevels(p => ({ ...p, [level.id]: !p[level.id] }))}
+                      className="w-full flex items-center gap-2 px-3 py-2 hover:bg-muted/30 transition-colors"
+                    >
+                      <level.icon className={cn("w-3.5 h-3.5 shrink-0", level.color)} />
+                      <span className={cn("font-bold text-xs flex-1 text-left", level.color)}>{level.label}</span>
+                      {expandedLevels[level.id] ? <ChevronDown className="w-3 h-3 text-muted-foreground" /> : <ChevronRight className="w-3 h-3 text-muted-foreground" />}
+                    </button>
+                    <AnimatePresence>
+                      {expandedLevels[level.id] && (
+                        <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+                          {level.topics.map(topic => {
+                            const topicRead = topic.subtopics.filter(s => progress[s.id]).length;
+                            return (
+                              <div key={topic.id} className="ml-2">
+                                <button
+                                  onClick={() => setExpandedTopics(p => ({ ...p, [topic.id]: !p[topic.id] }))}
+                                  className="w-full flex items-center gap-1.5 px-2 py-1.5 hover:bg-muted/30 rounded-lg text-left transition-colors"
+                                >
+                                  {expandedTopics[topic.id] ? <ChevronDown className="w-3 h-3 text-muted-foreground shrink-0" /> : <ChevronRight className="w-3 h-3 text-muted-foreground shrink-0" />}
+                                  <span className="text-xs font-semibold flex-1 text-foreground/80 leading-snug">{topic.title}</span>
+                                  {topicRead > 0 && <span className="text-[10px] text-muted-foreground shrink-0">{topicRead}/{topic.subtopics.length}</span>}
+                                </button>
+                                <AnimatePresence>
+                                  {expandedTopics[topic.id] && (
+                                    <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden ml-4">
+                                      {topic.subtopics.map(sub => (
+                                        <button key={sub.id}
+                                          onClick={() => setSelectedId(sub.id)}
+                                          className={cn("w-full text-left px-2 py-1.5 rounded-lg text-xs flex items-center gap-2 transition-colors group",
+                                            selectedId === sub.id ? "bg-primary/15 text-primary" : "hover:bg-muted/30 text-muted-foreground hover:text-foreground"
+                                          )}
+                                        >
+                                          {progress[sub.id]
+                                            ? <CheckCircle2 className="w-3 h-3 text-green-500 shrink-0" />
+                                            : <Circle className="w-3 h-3 shrink-0 opacity-40" />}
+                                          <span className="flex-1 leading-snug">{sub.title}</span>
+                                          <span className="text-[10px] opacity-50 shrink-0 flex items-center gap-0.5">
+                                            <Clock className="w-2.5 h-2.5" />{sub.mins}m
+                                          </span>
+                                        </button>
+                                      ))}
+                                    </motion.div>
+                                  )}
+                                </AnimatePresence>
+                              </div>
+                            );
+                          })}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {/* Calculators shortcut — only when sidebar open */}
+          {sidebarOpen && (
+            <div className="shrink-0 p-3 border-t border-border">
+              <button
+                onClick={() => setSelectedId("__calculators__")}
+                className={cn("w-full flex items-center gap-2 px-3 py-2.5 rounded-lg text-xs font-semibold transition-colors", selectedId === "__calculators__" ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-muted/50 hover:text-foreground")}
+                data-testid="sidebar-calculators"
+              >
+                <Calculator className="w-4 h-4 shrink-0" />
+                Trading Calculators
+              </button>
+            </div>
+          )}
         </aside>
 
         {/* ── Main Content ── */}

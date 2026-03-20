@@ -15,7 +15,7 @@ import {
   ResponsiveContainer, CartesianGrid, ReferenceLine, Cell,
 } from "recharts";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { usePositionHistory, useActiveStrategy } from "@/hooks/useApi";
+import { usePositionHistory, useActiveStrategy, useSettings } from "@/hooks/useApi";
 import type { Position, Strategy } from "@shared/schema";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
@@ -311,6 +311,9 @@ function SessionHeatmap({ history }: { history: Position[] }) {
 }
 
 function BacktestPanel({ strategy }: { strategy: Strategy | null | undefined }) {
+  const { settings } = useSettings();
+  const liveBalance = parseFloat(String(settings?.brokerBalance ?? 0)) || (strategy as any)?.accountSize || 10000;
+
   const [params, setParams] = useState({
     winRate: 55, riskPercent: strategy?.riskPercent || 2,
     rrRatio: strategy?.rrRatio || 2.5, numTrades: 100,
@@ -321,7 +324,7 @@ function BacktestPanel({ strategy }: { strategy: Strategy | null | undefined }) 
   const run = async () => {
     setLoading(true);
     try {
-      const r = await apiRequest("POST", "/api/backtest", { ...params, startBalance: (strategy as any)?.accountSize || 10000 });
+      const r = await apiRequest("POST", "/api/backtest", { ...params, startBalance: liveBalance });
       setResult(await r.json());
     } finally {
       setLoading(false);
@@ -391,11 +394,11 @@ function BacktestPanel({ strategy }: { strategy: Strategy | null | undefined }) 
                     <Line
                       key={i} data={path.map((b, t) => ({ trade: t, balance: b }))}
                       dataKey="balance" dot={false} strokeWidth={1}
-                      stroke={path[path.length - 1] > (strategy as any)?.accountSize || 10000 ? "#22c55e" : "#ef4444"}
+                      stroke={path[path.length - 1] > liveBalance ? "#22c55e" : "#ef4444"}
                       opacity={0.35}
                     />
                   ))}
-                  <ReferenceLine y={(strategy as any)?.accountSize || 10000} stroke="#888" strokeDasharray="4 4" />
+                  <ReferenceLine y={liveBalance} stroke="#888" strokeDasharray="4 4" />
                 </LineChart>
               </ResponsiveContainer>
             </div>
