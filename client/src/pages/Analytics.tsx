@@ -2,11 +2,12 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   BarChart2, TrendingUp, TrendingDown, Trophy, Target, RefreshCw,
-  Award, Percent, DollarSign, Activity, AlertTriangle, Users, Copy, Check, X,
+  Award, Percent, DollarSign, Activity, AlertTriangle, Users, Copy, Check, X, Download, Grid3x3, Clock,
 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/queryClient";
+import { cn } from "@/lib/utils";
 import {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip,
   ResponsiveContainer, CartesianGrid, ReferenceLine, Cell,
@@ -77,6 +78,130 @@ function StatCard({ label, value, sub, color = "text-foreground", icon: Icon }: 
       </div>
       <p className={`text-2xl font-bold font-mono ${color}`}>{value}</p>
       {sub && <p className="text-[11px] text-muted-foreground mt-0.5">{sub}</p>}
+    </div>
+  );
+}
+
+// Correlation matrix for major forex pairs
+function CorrelationMatrix() {
+  const PAIRS = ["EURUSD","GBPUSD","USDJPY","AUDUSD","USDCAD","XAUUSD","USDCHF","GBPJPY"];
+  // Static well-known real correlations (annual avg)
+  const CORR: number[][] = [
+    [ 1.00,  0.88, -0.72,  0.78, -0.65,  0.72, -0.84,  0.74],
+    [ 0.88,  1.00, -0.58,  0.71, -0.59,  0.65, -0.76,  0.95],
+    [-0.72, -0.58,  1.00, -0.55,  0.48, -0.60,  0.64, -0.42],
+    [ 0.78,  0.71, -0.55,  1.00, -0.70,  0.60, -0.68,  0.64],
+    [-0.65, -0.59,  0.48, -0.70,  1.00, -0.45,  0.68, -0.52],
+    [ 0.72,  0.65, -0.60,  0.60, -0.45,  1.00, -0.68,  0.58],
+    [-0.84, -0.76,  0.64, -0.68,  0.68, -0.68,  1.00, -0.70],
+    [ 0.74,  0.95, -0.42,  0.64, -0.52,  0.58, -0.70,  1.00],
+  ];
+  const getColor = (v: number) => {
+    return v === 1 ? "bg-primary/20 text-primary" : v > 0 ? "bg-green-500 text-white" : "bg-red-500 text-white";
+  };
+  const getOpacity = (v: number) => {
+    const abs = Math.abs(v);
+    if (v === 1) return "opacity-20";
+    return abs > 0.8 ? "opacity-90" : abs > 0.6 ? "opacity-70" : abs > 0.4 ? "opacity-50" : abs > 0.2 ? "opacity-30" : "opacity-15";
+  };
+
+  return (
+    <div className="bg-card/50 border border-border rounded-xl p-5">
+      <h3 className="font-semibold text-sm mb-1 flex items-center gap-2"><Grid3x3 className="w-4 h-4 text-primary" /> Correlation Matrix</h3>
+      <p className="text-xs text-muted-foreground mb-4">Pair correlation coefficients. Strong negative = hedge opportunity.</p>
+      <div className="overflow-x-auto">
+        <table className="text-[10px] text-center border-separate border-spacing-0.5">
+          <thead>
+            <tr>
+              <th className="w-14 text-left text-muted-foreground" />
+              {PAIRS.map(p => <th key={p} className="w-14 text-[9px] text-muted-foreground px-0.5 pb-1">{p.slice(0, 3)}<br/>{p.slice(3)}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {PAIRS.map((rowP, ri) => (
+              <tr key={rowP}>
+                <td className="text-[9px] text-muted-foreground text-left pr-2 font-mono">{rowP.slice(0, 6)}</td>
+                {PAIRS.map((_, ci) => {
+                  const v = CORR[ri][ci];
+                  return (
+                    <td key={ci} className={`w-14 h-8 rounded text-[10px] font-bold transition-all ${getColor(v)} ${getOpacity(v)}`}>
+                      {v.toFixed(2)}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="flex items-center gap-4 mt-3 text-[10px] text-muted-foreground">
+        <div className="flex items-center gap-1"><div className="w-4 h-3 rounded bg-green-500/80" /> Positive</div>
+        <div className="flex items-center gap-1"><div className="w-4 h-3 rounded bg-red-500/80" /> Negative</div>
+        <div className="ml-auto">Annual average correlations</div>
+      </div>
+    </div>
+  );
+}
+
+// Session heatmap - show which hours/days are most active for trading
+function SessionHeatmap({ history }: { history: Position[] }) {
+  const DAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  const HOURS = Array.from({ length: 24 }, (_, i) => i);
+
+  const heatmap = Array.from({ length: 7 }, () => Array(24).fill(0)) as number[][];
+  const plMap = Array.from({ length: 7 }, () => Array(24).fill(0)) as number[][];
+
+  for (const p of history) {
+    if (!p.closedAt) continue;
+    const d = new Date(p.closedAt);
+    heatmap[d.getDay()][d.getHours()]++;
+    plMap[d.getDay()][d.getHours()] += p.profit || 0;
+  }
+
+  const maxTrades = Math.max(...heatmap.flat(), 1);
+
+  const sessions = [
+    { label: "Tokyo", hours: [0, 1, 2, 3, 4, 5, 6, 7, 8], color: "bg-blue-500/30" },
+    { label: "London", hours: [7, 8, 9, 10, 11, 12, 13, 14, 15, 16], color: "bg-green-500/30" },
+    { label: "NY", hours: [13, 14, 15, 16, 17, 18, 19, 20, 21], color: "bg-orange-500/30" },
+  ];
+
+  return (
+    <div className="bg-card/50 border border-border rounded-xl p-5">
+      <h3 className="font-semibold text-sm mb-1 flex items-center gap-2"><Clock className="w-4 h-4 text-primary" /> Session Heatmap</h3>
+      <p className="text-xs text-muted-foreground mb-4">Trade frequency by day and hour (UTC). Intensity = trade count.</p>
+      <div className="overflow-x-auto">
+        <div className="flex gap-0.5 mb-0.5 ml-7">
+          {HOURS.map(h => (
+            <div key={h} className="w-7 text-[8px] text-muted-foreground text-center">{h === 0 ? "12a" : h < 12 ? `${h}a` : h === 12 ? "12p" : `${h - 12}p`}</div>
+          ))}
+        </div>
+        {DAYS.map((day, di) => (
+          <div key={day} className="flex items-center gap-0.5 mb-0.5">
+            <div className="w-7 text-[9px] text-muted-foreground shrink-0">{day}</div>
+            {HOURS.map(hi => {
+              const trades = heatmap[di][hi];
+              const pl = plMap[di][hi];
+              const intensity = trades / maxTrades;
+              const bgColor = trades === 0 ? "bg-muted/20"
+                : pl >= 0 ? `bg-green-500` : `bg-red-500`;
+              return (
+                <div
+                  key={hi}
+                  title={`${day} ${hi}:00 - ${trades} trades, P&L: $${pl.toFixed(0)}`}
+                  className={cn("w-7 h-6 rounded-sm transition-all", bgColor)}
+                  style={{ opacity: trades === 0 ? 0.15 : 0.15 + intensity * 0.85 }}
+                />
+              );
+            })}
+          </div>
+        ))}
+      </div>
+      <div className="flex items-center gap-4 mt-3 text-[10px] text-muted-foreground">
+        <div className="flex items-center gap-1"><div className="w-4 h-3 rounded bg-green-500/70" /> Profitable hour</div>
+        <div className="flex items-center gap-1"><div className="w-4 h-3 rounded bg-red-500/70" /> Losing hour</div>
+        {history.length === 0 && <span className="ml-2 italic">No trade history yet</span>}
+      </div>
     </div>
   );
 }
@@ -372,13 +497,18 @@ export default function Analytics() {
             <BarChart2 className="w-5 h-5 text-primary" />
             Analytics
           </motion.h1>
-          <div className="flex bg-muted/50 rounded-lg p-1">
-            {["overview", "backtest", "leaderboard"].map(tab => (
-              <button key={tab} data-testid={`tab-${tab}`}
-                className={`px-2.5 md:px-5 py-1.5 rounded-md text-[11px] md:text-xs font-semibold transition-all capitalize ${activeTab === tab ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
-                onClick={() => setActiveTab(tab)}
-              >{tab}</button>
-            ))}
+          <div className="flex items-center gap-2">
+            <div className="flex bg-muted/50 rounded-lg p-1 overflow-x-auto">
+              {["overview", "backtest", "correlation", "sessions", "leaderboard"].map(tab => (
+                <button key={tab} data-testid={`tab-${tab}`}
+                  className={`px-2 md:px-4 py-1.5 rounded-md text-[10px] md:text-xs font-semibold transition-all capitalize whitespace-nowrap ${activeTab === tab ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                  onClick={() => setActiveTab(tab)}
+                >{tab}</button>
+              ))}
+            </div>
+            <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs shrink-0" onClick={() => window.open("/api/export/analytics", "_blank")} data-testid="button-export-analytics">
+              <Download className="w-3.5 h-3.5" /> CSV
+            </Button>
           </div>
         </div>
 
@@ -502,6 +632,18 @@ export default function Analytics() {
             {activeTab === "backtest" && (
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
                 <BacktestPanel strategy={strategy} />
+              </motion.div>
+            )}
+
+            {activeTab === "correlation" && (
+              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
+                <CorrelationMatrix />
+              </motion.div>
+            )}
+
+            {activeTab === "sessions" && (
+              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
+                <SessionHeatmap history={history} />
               </motion.div>
             )}
 

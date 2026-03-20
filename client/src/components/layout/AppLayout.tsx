@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Newspaper, Settings, LineChart,
   Bot, Bell, HelpCircle, Menu, X, Target, Zap,
   TrendingUp, TrendingDown, CheckCircle2, Clock,
-  CalendarDays, BarChart2, BellRing, Check, GraduationCap, BookMarked,
+  CalendarDays, BarChart2, BellRing, Check, GraduationCap, BookMarked, Store,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
@@ -139,17 +139,18 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   }, []);
 
   const navItems = [
-    { icon: LayoutDashboard, label: "Terminal",  path: "/" },
-    { icon: LineChart,       label: "Analysis",  path: "/analysis" },
-    { icon: Target,          label: "Strategy",  path: "/strategy" },
-    { icon: BarChart2,       label: "Analytics", path: "/analytics" },
-    { icon: CalendarDays,    label: "Calendar",  path: "/calendar" },
-    { icon: Bell,            label: "Alerts",    path: "/alerts" },
-    { icon: Newspaper,       label: "News",      path: "/news" },
-    { icon: Bot,             label: "AI Advisor",path: "/ai" },
-    { icon: GraduationCap,   label: "Learn",     path: "/learn" },
-    { icon: BookMarked,      label: "Journal",   path: "/journal" },
-    { icon: Settings,        label: "Settings",  path: "/settings" },
+    { icon: LayoutDashboard, label: "Terminal",    path: "/" },
+    { icon: LineChart,       label: "Analysis",    path: "/analysis" },
+    { icon: Target,          label: "Strategy",    path: "/strategy" },
+    { icon: BarChart2,       label: "Analytics",   path: "/analytics" },
+    { icon: CalendarDays,    label: "Calendar",    path: "/calendar" },
+    { icon: Bell,            label: "Alerts",      path: "/alerts" },
+    { icon: Newspaper,       label: "News",        path: "/news" },
+    { icon: Bot,             label: "AI Advisor",  path: "/ai" },
+    { icon: GraduationCap,   label: "Learn",       path: "/learn" },
+    { icon: BookMarked,      label: "Journal",     path: "/journal" },
+    { icon: Store,           label: "Marketplace", path: "/marketplace" },
+    { icon: Settings,        label: "Settings",    path: "/settings" },
   ];
 
   return (

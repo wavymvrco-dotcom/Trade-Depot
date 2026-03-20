@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { users, strategies, positions, aiSignals, userSettings, priceAlerts, notifications, watchlist, tradeJournal } from "@shared/schema";
+import { users, strategies, positions, aiSignals, userSettings, priceAlerts, notifications, watchlist, tradeJournal, strategyMarketplace, marketplaceVotes } from "@shared/schema";
 import type {
   User, InsertUser,
   Strategy, InsertStrategy,
@@ -10,6 +10,7 @@ import type {
   Notification, InsertNotification,
   WatchlistItem, InsertWatchlistItem,
   TradeJournal, InsertTradeJournal,
+  InsertMarketplace, MarketplaceStrategy,
 } from "@shared/schema";
 import { eq, desc, and, asc, sql, lt, gt } from "drizzle-orm";
 
@@ -64,6 +65,14 @@ export interface IStorage {
   createTradeJournalEntry(entry: InsertTradeJournal): Promise<TradeJournal>;
   updateTradeJournalEntry(id: string, userId: string, updates: Partial<InsertTradeJournal>): Promise<TradeJournal | undefined>;
   deleteTradeJournalEntry(id: string, userId: string): Promise<void>;
+
+  getMarketplaceListings(limit?: number): Promise<MarketplaceStrategy[]>;
+  getMarketplaceListing(id: string): Promise<MarketplaceStrategy | undefined>;
+  createMarketplaceListing(listing: InsertMarketplace): Promise<MarketplaceStrategy>;
+  deleteMarketplaceListing(id: string, userId: string): Promise<void>;
+  voteMarketplace(marketplaceId: string, userId: string): Promise<void>;
+  hasVoted(marketplaceId: string, userId: string): Promise<boolean>;
+  incrementCopyCount(marketplaceId: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -238,6 +247,42 @@ export class DatabaseStorage implements IStorage {
   }
   async deleteTradeJournalEntry(id: string, userId: string) {
     await db.delete(tradeJournal).where(and(eq(tradeJournal.id, id), eq(tradeJournal.userId, userId)));
+  }
+
+  async getMarketplaceListings(limit = 50) {
+    return db.select().from(strategyMarketplace)
+      .where(eq(strategyMarketplace.isPublic, true))
+      .orderBy(desc(strategyMarketplace.upvotes))
+      .limit(limit);
+  }
+  async getMarketplaceListing(id: string) {
+    const [m] = await db.select().from(strategyMarketplace).where(eq(strategyMarketplace.id, id));
+    return m;
+  }
+  async createMarketplaceListing(listing: InsertMarketplace) {
+    const [m] = await db.insert(strategyMarketplace).values(listing).returning();
+    return m;
+  }
+  async deleteMarketplaceListing(id: string, userId: string) {
+    await db.delete(strategyMarketplace).where(and(eq(strategyMarketplace.id, id), eq(strategyMarketplace.authorId, userId)));
+  }
+  async voteMarketplace(marketplaceId: string, userId: string) {
+    const already = await this.hasVoted(marketplaceId, userId);
+    if (already) return;
+    await db.insert(marketplaceVotes).values({ marketplaceId, userId });
+    await db.update(strategyMarketplace)
+      .set({ upvotes: sql`${strategyMarketplace.upvotes} + 1` })
+      .where(eq(strategyMarketplace.id, marketplaceId));
+  }
+  async hasVoted(marketplaceId: string, userId: string) {
+    const [v] = await db.select().from(marketplaceVotes)
+      .where(and(eq(marketplaceVotes.marketplaceId, marketplaceId), eq(marketplaceVotes.userId, userId)));
+    return !!v;
+  }
+  async incrementCopyCount(marketplaceId: string) {
+    await db.update(strategyMarketplace)
+      .set({ copyCount: sql`${strategyMarketplace.copyCount} + 1` })
+      .where(eq(strategyMarketplace.id, marketplaceId));
   }
 }
 

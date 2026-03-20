@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Plus, Trash2, BookOpen, TrendingUp, TrendingDown, DollarSign,
   Target, BarChart2, Edit2, Check, X, Filter, ChevronDown,
-  Award, AlertTriangle, Smile, Meh, Frown, Clock,
+  Award, AlertTriangle, Smile, Meh, Frown, Clock, Download, CalendarDays, List,
 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,81 @@ import {
 } from "recharts";
 
 const SYMBOLS = ["EURUSD","GBPUSD","USDJPY","AUDUSD","USDCAD","GBPJPY","XAUUSD","USDCHF","NZDUSD","EURGBP"];
+
+function PLCalendarHeatmap({ trades }: { trades: TradeJournal[] }) {
+  const today = new Date();
+  const months = 6;
+  const startDate = new Date(today.getFullYear(), today.getMonth() - months + 1, 1);
+
+  const dayMap = useMemo(() => {
+    const m: Record<string, number> = {};
+    for (const t of trades) {
+      if (!t.closedAt || !t.profitLoss) continue;
+      const d = new Date(t.closedAt).toISOString().split("T")[0];
+      m[d] = (m[d] || 0) + (t.profitLoss || 0);
+    }
+    return m;
+  }, [trades]);
+
+  const getColor = (pl: number | undefined) => {
+    if (pl === undefined) return "bg-muted/30";
+    if (pl > 200) return "bg-green-500";
+    if (pl > 50) return "bg-green-400/70";
+    if (pl > 0) return "bg-green-300/50";
+    if (pl < -200) return "bg-red-500";
+    if (pl < -50) return "bg-red-400/70";
+    if (pl < 0) return "bg-red-300/50";
+    return "bg-muted/40";
+  };
+
+  const days: { date: string; pl: number | undefined }[] = [];
+  let cur = new Date(startDate);
+  while (cur <= today) {
+    const d = cur.toISOString().split("T")[0];
+    days.push({ date: d, pl: dayMap[d] });
+    cur = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() + 1);
+  }
+
+  const weeks: { date: string; pl: number | undefined }[][] = [];
+  let week: { date: string; pl: number | undefined }[] = [];
+  const firstDay = new Date(startDate).getDay();
+  for (let i = 0; i < firstDay; i++) week.push({ date: "", pl: undefined });
+  for (const d of days) {
+    week.push(d);
+    if (week.length === 7) { weeks.push(week); week = []; }
+  }
+  if (week.length) { while (week.length < 7) week.push({ date: "", pl: undefined }); weeks.push(week); }
+
+  return (
+    <div className="bg-card/50 border border-border rounded-xl p-5">
+      <h3 className="font-semibold text-sm mb-4 flex items-center gap-2"><CalendarDays className="w-4 h-4 text-primary" /> P&L Calendar</h3>
+      <div className="flex gap-1 overflow-x-auto pb-2">
+        {["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d => (
+          <div key={d} className="w-8 shrink-0 text-[9px] text-muted-foreground text-center mb-1">{d}</div>
+        ))}
+      </div>
+      <div className="flex gap-1 overflow-x-auto">
+        {weeks.map((wk, wi) => (
+          <div key={wi} className="flex flex-col gap-1">
+            {wk.map((cell, ci) => (
+              <div
+                key={ci}
+                title={cell.date ? `${cell.date}: ${cell.pl !== undefined ? `$${cell.pl.toFixed(2)}` : "No trades"}` : ""}
+                className={cn("w-8 h-8 rounded-sm transition-all cursor-default", cell.date ? getColor(cell.pl) : "opacity-0")}
+              />
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className="flex items-center gap-4 mt-3 text-[10px] text-muted-foreground">
+        <div className="flex items-center gap-1"><div className="w-3 h-3 rounded-sm bg-green-500" /> Large gain</div>
+        <div className="flex items-center gap-1"><div className="w-3 h-3 rounded-sm bg-green-300/50" /> Small gain</div>
+        <div className="flex items-center gap-1"><div className="w-3 h-3 rounded-sm bg-red-300/50" /> Small loss</div>
+        <div className="flex items-center gap-1"><div className="w-3 h-3 rounded-sm bg-red-500" /> Large loss</div>
+      </div>
+    </div>
+  );
+}
 const EMOTIONS = [
   { id: "confident", label: "Confident", icon: Smile, color: "text-green-400" },
   { id: "neutral", label: "Neutral", icon: Meh, color: "text-yellow-400" },
@@ -68,6 +143,11 @@ export default function Journal() {
   const [form, setForm] = useState<FormState>(emptyForm());
   const [filterMode, setFilterMode] = useState<"all" | "paper" | "live">("all");
   const [editId, setEditId] = useState<string | null>(null);
+  const [journalView, setJournalView] = useState<"list" | "calendar">("list");
+
+  const exportCSV = () => {
+    window.open("/api/export/journal", "_blank");
+  };
 
   const { data: trades = [], isLoading } = useQuery<TradeJournal[]>({
     queryKey: ["/api/journal"],
@@ -140,7 +220,7 @@ export default function Journal() {
               </h1>
               <p className="text-muted-foreground text-sm mt-0.5">Log paper and live trades. Track your edge.</p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <div className="flex bg-muted/40 rounded-lg p-0.5 border border-border text-xs">
                 {(["all","paper","live"] as const).map(m => (
                   <button key={m} onClick={() => setFilterMode(m)}
@@ -149,6 +229,17 @@ export default function Journal() {
                   >{m}</button>
                 ))}
               </div>
+              <div className="flex bg-muted/40 rounded-lg p-0.5 border border-border">
+                <button onClick={() => setJournalView("list")}
+                  className={cn("w-8 h-7 rounded flex items-center justify-center transition-all", journalView === "list" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
+                  title="List view" data-testid="button-journal-list"><List className="w-3.5 h-3.5" /></button>
+                <button onClick={() => setJournalView("calendar")}
+                  className={cn("w-8 h-7 rounded flex items-center justify-center transition-all", journalView === "calendar" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
+                  title="Calendar heatmap" data-testid="button-journal-calendar"><CalendarDays className="w-3.5 h-3.5" /></button>
+              </div>
+              <Button variant="outline" size="sm" onClick={exportCSV} className="h-9 gap-1.5 text-xs" data-testid="button-export-csv">
+                <Download className="w-3.5 h-3.5" /> CSV
+              </Button>
               <Button onClick={() => setShowForm(!showForm)} className="gap-1.5" data-testid="button-new-trade">
                 <Plus className="w-4 h-4" /> Log Trade
               </Button>
@@ -183,6 +274,11 @@ export default function Journal() {
                 </LineChart>
               </ResponsiveContainer>
             </div>
+          )}
+
+          {/* Calendar Heatmap View */}
+          {journalView === "calendar" && (
+            <PLCalendarHeatmap trades={filtered} />
           )}
 
           {/* Add Trade Form */}

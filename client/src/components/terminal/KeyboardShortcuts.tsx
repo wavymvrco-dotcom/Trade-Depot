@@ -4,13 +4,25 @@ import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
 
 const shortcuts = [
-  { keys: ["B"], desc: "Quick BUY order", category: "Trading" },
-  { keys: ["S"], desc: "Quick SELL order", category: "Trading" },
-  { keys: ["Ctrl", "C"], desc: "Close all positions", category: "Trading" },
-  { keys: ["Alt", "+"], desc: "Add new chart", category: "Charts" },
-  { keys: ["Alt", "-"], desc: "Close chart", category: "Charts" },
-  { keys: ["T"], desc: "Toggle strategy panel", category: "UI" },
-  { keys: ["?"], desc: "Show this help", category: "Help" },
+  { keys: ["B"], desc: "Quick BUY order at market", category: "Trading" },
+  { keys: ["S"], desc: "Quick SELL order at market", category: "Trading" },
+  { keys: ["Ctrl", "C"], desc: "Close all open positions", category: "Trading" },
+  { keys: ["Ctrl", "A"], desc: "Analyse current symbol with AI", category: "Trading" },
+  { keys: ["Esc"], desc: "Cancel / close modals", category: "Trading" },
+  { keys: ["Alt", "+"], desc: "Add new chart tab", category: "Charts" },
+  { keys: ["Alt", "-"], desc: "Close chart tab", category: "Charts" },
+  { keys: ["Alt", "1"], desc: "1-minute chart", category: "Charts" },
+  { keys: ["Alt", "5"], desc: "5-minute chart", category: "Charts" },
+  { keys: ["Alt", "H"], desc: "1-hour chart", category: "Charts" },
+  { keys: ["Alt", "D"], desc: "Daily chart", category: "Charts" },
+  { keys: ["G"], desc: "Go to Dashboard", category: "Navigation" },
+  { keys: ["A"], desc: "Go to AI Advisor", category: "Navigation" },
+  { keys: ["J"], desc: "Go to Journal", category: "Navigation" },
+  { keys: ["M"], desc: "Go to Marketplace", category: "Navigation" },
+  { keys: ["N"], desc: "Go to Analytics", category: "Navigation" },
+  { keys: ["T"], desc: "Toggle strategy / preferences panel", category: "UI" },
+  { keys: ["D"], desc: "Toggle dark / light theme", category: "UI" },
+  { keys: ["?"], desc: "Show this keyboard shortcut guide", category: "Help" },
 ];
 
 interface Props {

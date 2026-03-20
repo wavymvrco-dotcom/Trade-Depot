@@ -130,6 +130,13 @@ export const userSettings = pgTable("user_settings", {
   autoTrade: boolean("auto_trade").notNull().default(false),
   riskMode: text("risk_mode").default("moderate"),
   onboardingCompleted: boolean("onboarding_completed").notNull().default(false),
+  theme: text("theme").default("dark"),
+  emailAddress: text("email_address"),
+  emailNotifications: boolean("email_notifications").default(false),
+  smtpHost: text("smtp_host"),
+  smtpPort: integer("smtp_port"),
+  smtpUser: text("smtp_user"),
+  smtpPass: text("smtp_pass"),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
@@ -211,3 +218,32 @@ export const insertNotificationSchema = createInsertSchema(notifications).omit({
 });
 export type InsertNotification = z.infer<typeof insertNotificationSchema>;
 export type Notification = typeof notifications.$inferSelect;
+
+export const strategyMarketplace = pgTable("strategy_marketplace", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  authorId: varchar("author_id").notNull(),
+  authorName: text("author_name").notNull(),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  category: text("category").notNull().default("forex"),
+  style: text("style").notNull().default("swing"),
+  riskPercent: real("risk_percent").notNull().default(2.0),
+  winRate: real("win_rate"),
+  totalReturn: real("total_return"),
+  maxDrawdown: real("max_drawdown"),
+  copyCount: integer("copy_count").notNull().default(0),
+  upvotes: integer("upvotes").notNull().default(0),
+  isPublic: boolean("is_public").notNull().default(true),
+  strategyData: text("strategy_data"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+export const insertMarketplaceSchema = createInsertSchema(strategyMarketplace).omit({ id: true, createdAt: true, copyCount: true, upvotes: true });
+export type InsertMarketplace = z.infer<typeof insertMarketplaceSchema>;
+export type MarketplaceStrategy = typeof strategyMarketplace.$inferSelect;
+
+export const marketplaceVotes = pgTable("marketplace_votes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  marketplaceId: varchar("marketplace_id").notNull(),
+  userId: varchar("user_id").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});

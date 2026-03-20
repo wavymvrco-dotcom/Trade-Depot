@@ -8,18 +8,20 @@ import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import NotFound from "@/pages/not-found";
 import Auth from "@/pages/Auth";
 
-const Dashboard  = lazy(() => import("@/pages/Dashboard"));
-const Onboarding = lazy(() => import("@/pages/Onboarding"));
-const Analysis   = lazy(() => import("@/pages/Analysis"));
-const News       = lazy(() => import("@/pages/News"));
-const AIAdvisor  = lazy(() => import("@/pages/AIAdvisor"));
-const Settings   = lazy(() => import("@/pages/Settings"));
-const Strategy   = lazy(() => import("@/pages/Strategy"));
-const Analytics  = lazy(() => import("@/pages/Analytics"));
-const Calendar   = lazy(() => import("@/pages/Calendar"));
-const Alerts     = lazy(() => import("@/pages/Alerts"));
-const Learn      = lazy(() => import("@/pages/Learn"));
-const Journal    = lazy(() => import("@/pages/Journal"));
+const Dashboard     = lazy(() => import("@/pages/Dashboard"));
+const Onboarding    = lazy(() => import("@/pages/Onboarding"));
+const Analysis      = lazy(() => import("@/pages/Analysis"));
+const News          = lazy(() => import("@/pages/News"));
+const AIAdvisor     = lazy(() => import("@/pages/AIAdvisor"));
+const Settings      = lazy(() => import("@/pages/Settings"));
+const Strategy      = lazy(() => import("@/pages/Strategy"));
+const Analytics     = lazy(() => import("@/pages/Analytics"));
+const Calendar      = lazy(() => import("@/pages/Calendar"));
+const Alerts        = lazy(() => import("@/pages/Alerts"));
+const Learn         = lazy(() => import("@/pages/Learn"));
+const Journal       = lazy(() => import("@/pages/Journal"));
+const Marketplace   = lazy(() => import("@/pages/Marketplace"));
+const PublicProfile = lazy(() => import("@/pages/PublicProfile"));
 
 const Loader = () => (
   <div className="w-full h-screen bg-background flex items-center justify-center">
@@ -83,6 +85,8 @@ function Router() {
       <Route path="/journal"><Suspense fallback={<Loader />}><Journal /></Suspense></Route>
       <Route path="/ai"><Suspense fallback={<Loader />}><AIAdvisor /></Suspense></Route>
       <Route path="/settings"><Suspense fallback={<Loader />}><Settings /></Suspense></Route>
+      <Route path="/marketplace"><Suspense fallback={<Loader />}><Marketplace /></Suspense></Route>
+      <Route path="/profile/:username"><Suspense fallback={<Loader />}><PublicProfile /></Suspense></Route>
       <Route component={NotFound} />
     </Switch>
   );

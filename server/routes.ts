@@ -6,7 +6,10 @@ import { generateAiSignal, getMarketPrices } from "./ai-engine";
 import { fetchLivePrices, verifyPolygonConnection, getMarketDataStatus } from "./marketdata";
 import { fetchEconomicCalendar } from "./calendar";
 import { getOandaAccountId } from "./brokers/oanda";
-import { insertStrategySchema, insertPositionSchema, insertUserSchema, insertPriceAlertSchema, insertNotificationSchema, insertTradeJournalSchema } from "@shared/schema";
+import { testMT5Bridge, placeMT5Order } from "./brokers/mt5";
+import { runBacktest, fetchCandlesForAI } from "./backtest";
+import { sendEmail, verifySmtp, tradeAlertHtml } from "./email";
+import { insertStrategySchema, insertPositionSchema, insertUserSchema, insertPriceAlertSchema, insertNotificationSchema, insertTradeJournalSchema, insertMarketplaceSchema } from "@shared/schema";
 import { z } from "zod";
 
 const BCRYPT_ROUNDS = 12;
@@ -885,6 +888,231 @@ Respond ONLY with this JSON:
     const userId = (req.session as any)?.userId || DEMO_USER_ID;
     await storage.deleteTradeJournalEntry(req.params.id, userId);
     res.json({ ok: true });
+  });
+
+  // ── CSV Export ─────────────────────────────────────────────────────────────
+
+  app.get("/api/export/journal", async (req: Request, res: Response) => {
+    const userId = (req.session as any)?.userId || DEMO_USER_ID;
+    const entries = await storage.getTradeJournal(userId);
+    const header = "Date,Symbol,Direction,Entry,Exit,Lots,SL,TP,Pips,P&L,Emotion,Notes,Mode,Outcome";
+    const rows = entries.map(e => [
+      e.openedAt ? new Date(e.openedAt).toISOString().split("T")[0] : "",
+      e.symbol, e.direction, e.entryPrice, e.exitPrice ?? "",
+      e.lots, e.stopLoss ?? "", e.takeProfit ?? "",
+      e.pips ?? "", e.profitLoss ?? "",
+      e.emotion ?? "", `"${(e.notes ?? "").replace(/"/g, "'")}"`,
+      e.mode, e.outcome ?? "",
+    ].join(",")).join("\n");
+    res.setHeader("Content-Type", "text/csv");
+    res.setHeader("Content-Disposition", "attachment; filename=trade_journal.csv");
+    res.send(header + "\n" + rows);
+  });
+
+  app.get("/api/export/analytics", async (req: Request, res: Response) => {
+    const userId = (req.session as any)?.userId || DEMO_USER_ID;
+    const history = await storage.getClosedPositions(userId);
+    const header = "Date,Symbol,Type,Size,EntryPrice,ExitPrice,P&L,AISignal";
+    const rows = history.map(p => [
+      p.closedAt ? new Date(p.closedAt).toISOString().split("T")[0] : "",
+      p.symbol, p.type, p.size, p.entryPrice,
+      p.currentPrice ?? "", p.profit ?? "", p.aiSignal ? "yes" : "no",
+    ].join(",")).join("\n");
+    res.setHeader("Content-Type", "text/csv");
+    res.setHeader("Content-Disposition", "attachment; filename=trade_history.csv");
+    res.send(header + "\n" + rows);
+  });
+
+  // ── Backtesting ────────────────────────────────────────────────────────────
+
+  app.post("/api/backtest", async (req: Request, res: Response) => {
+    try {
+      const apiKey = process.env.TWELVE_DATA_API_KEY || "";
+      if (!apiKey) return res.status(400).json({ message: "Twelve Data API key not configured" });
+      const { symbol = "EURUSD", timeframe = "1h", periods = 200, riskPercent = 2,
+        rrRatio = 2, accountSize = 10000, strategy = "trend_follow" } = req.body;
+      const result = await runBacktest({ symbol, timeframe, periods, riskPercent, rrRatio, accountSize, apiKey, strategy });
+      res.json(result);
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  // ── Multi-timeframe candles ────────────────────────────────────────────────
+
+  app.get("/api/candles/:symbol", async (req: Request, res: Response) => {
+    try {
+      const apiKey = process.env.TWELVE_DATA_API_KEY || "";
+      if (!apiKey) return res.json({ h1: [], h4: [], d1: [], error: "No API key" });
+      const candles = await fetchCandlesForAI(req.params.symbol, apiKey);
+      res.json(candles);
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  // ── TradingView Webhook ────────────────────────────────────────────────────
+
+  app.post("/api/webhook/tradingview", async (req: Request, res: Response) => {
+    try {
+      const { token, action, symbol, price, sl, tp, message } = req.body;
+      if (!token || !action || !symbol) {
+        return res.status(400).json({ message: "token, action, symbol required" });
+      }
+      // Find user by webhook token (stored in userSettings.tradingViewUser as token)
+      const allUsers = await storage.getAllUsers();
+      let targetUserId: string | null = null;
+      for (const u of allUsers) {
+        const s = await storage.getUserSettings(u.id);
+        if (s?.tradingViewUser === token) { targetUserId = u.id; break; }
+      }
+      if (!targetUserId) return res.status(401).json({ message: "Invalid webhook token" });
+      const signal = await storage.createSignal({
+        userId: targetUserId,
+        symbol: symbol.toUpperCase().replace("/", ""),
+        action: String(action).toUpperCase(),
+        confidence: 80,
+        reasoning: message || `TradingView alert: ${action} ${symbol} at ${price}`,
+        entryPrice: parseFloat(price) || null,
+        stopLoss: sl ? parseFloat(sl) : null,
+        takeProfit: tp ? parseFloat(tp) : null,
+        size: 0.1,
+        status: "pending",
+      });
+      res.json({ ok: true, signalId: signal.id });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  // ── Strategy Marketplace ──────────────────────────────────────────────────
+
+  app.get("/api/marketplace", async (req: Request, res: Response) => {
+    const listings = await storage.getMarketplaceListings();
+    res.json(listings);
+  });
+
+  app.get("/api/marketplace/:id", async (req: Request, res: Response) => {
+    const listing = await storage.getMarketplaceListing(req.params.id);
+    if (!listing) return res.status(404).json({ message: "Not found" });
+    res.json(listing);
+  });
+
+  app.post("/api/marketplace", async (req: Request, res: Response) => {
+    try {
+      const userId = (req.session as any)?.userId;
+      if (!userId) return res.status(401).json({ message: "Login required" });
+      const user = await storage.getUser(userId);
+      const data = insertMarketplaceSchema.parse({ ...req.body, authorId: userId, authorName: user?.username || "Anonymous" });
+      const listing = await storage.createMarketplaceListing(data);
+      res.json(listing);
+    } catch (e: any) {
+      res.status(400).json({ message: e.message });
+    }
+  });
+
+  app.post("/api/marketplace/:id/vote", async (req: Request, res: Response) => {
+    const userId = (req.session as any)?.userId || DEMO_USER_ID;
+    await storage.voteMarketplace(req.params.id, userId);
+    const listing = await storage.getMarketplaceListing(req.params.id);
+    res.json({ upvotes: listing?.upvotes ?? 0 });
+  });
+
+  app.post("/api/marketplace/:id/copy", async (req: Request, res: Response) => {
+    try {
+      const userId = (req.session as any)?.userId || DEMO_USER_ID;
+      const listing = await storage.getMarketplaceListing(req.params.id);
+      if (!listing) return res.status(404).json({ message: "Not found" });
+      await storage.deactivateAllStrategies(userId);
+      const strategyData = listing.strategyData ? JSON.parse(listing.strategyData) : {};
+      await storage.createStrategy({
+        userId,
+        name: `${listing.title} (Copy)`,
+        goal: strategyData.goal || "profit",
+        style: listing.style,
+        description: listing.description,
+        riskPercent: listing.riskPercent,
+        maxPositions: strategyData.maxPositions || 3,
+        rrRatio: strategyData.rrRatio || 2,
+        accountSize: strategyData.accountSize || 10000,
+        isActive: true,
+      });
+      await storage.incrementCopyCount(req.params.id);
+      res.json({ ok: true });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  app.delete("/api/marketplace/:id", async (req: Request, res: Response) => {
+    const userId = (req.session as any)?.userId;
+    if (!userId) return res.status(401).json({ message: "Login required" });
+    await storage.deleteMarketplaceListing(req.params.id, userId);
+    res.json({ ok: true });
+  });
+
+  // ── Public Profile / Shareable Card ───────────────────────────────────────
+
+  app.get("/api/profile/:username", async (req: Request, res: Response) => {
+    try {
+      const user = await storage.getUserByUsername(req.params.username);
+      if (!user) return res.status(404).json({ message: "User not found" });
+      const closed = await storage.getClosedPositions(user.id);
+      const open = await storage.getOpenPositions(user.id);
+      const wins = closed.filter(p => p.profit > 0);
+      const losses = closed.filter(p => p.profit <= 0);
+      const totalPL = parseFloat(closed.reduce((s, p) => s + (p.profit || 0), 0).toFixed(2));
+      const winRate = closed.length ? parseFloat(((wins.length / closed.length) * 100).toFixed(1)) : 0;
+      const totalWin = wins.reduce((s, p) => s + p.profit, 0);
+      const totalLoss = Math.abs(losses.reduce((s, p) => s + p.profit, 0));
+      const profitFactor = totalLoss > 0 ? parseFloat((totalWin / totalLoss).toFixed(2)) : 0;
+      const avgWin = wins.length ? parseFloat((totalWin / wins.length).toFixed(2)) : 0;
+      const avgLoss = losses.length ? parseFloat((totalLoss / losses.length).toFixed(2)) : 0;
+      const bySymbol: Record<string, { pl: number; trades: number }> = {};
+      for (const p of closed) {
+        if (!bySymbol[p.symbol]) bySymbol[p.symbol] = { pl: 0, trades: 0 };
+        bySymbol[p.symbol].pl += p.profit || 0;
+        bySymbol[p.symbol].trades++;
+      }
+      const recent = closed.slice(0, 10).map(p => ({
+        symbol: p.symbol, type: p.type, profit: p.profit, closedAt: p.closedAt,
+      }));
+      res.json({
+        username: user.username,
+        stats: { totalPL, winRate, profitFactor, totalTrades: closed.length, wins: wins.length, losses: losses.length, avgWin, avgLoss },
+        openPositions: open.length,
+        bySymbol: Object.entries(bySymbol).map(([symbol, d]) => ({ symbol, ...d, pl: parseFloat(d.pl.toFixed(2)) })).sort((a, b) => b.pl - a.pl),
+        recentTrades: recent,
+        joinedAt: user.createdAt,
+      });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  // ── Email notifications ────────────────────────────────────────────────────
+
+  app.post("/api/email/test", async (req: Request, res: Response) => {
+    const userId = (req.session as any)?.userId || DEMO_USER_ID;
+    const settings = await storage.getUserSettings(userId);
+    const to = req.body.email || settings?.emailAddress;
+    if (!to) return res.status(400).json({ message: "No email address provided" });
+    const result = await sendEmail(settings as any, to, "TradeAI: Email test", tradeAlertHtml("Test Email", "Your email notifications are working correctly!", undefined));
+    res.json({ ok: result.sent, message: result.error || (result.sent ? "Test email sent successfully!" : "Send failed"), ...result });
+  });
+
+  app.post("/api/email/verify-smtp", async (req: Request, res: Response) => {
+    const result = await verifySmtp(req.body);
+    res.json(result);
+  });
+
+  // ── MT5 Bridge ─────────────────────────────────────────────────────────────
+
+  app.post("/api/broker/mt5/test", async (req: Request, res: Response) => {
+    const { bridgeUrl } = req.body;
+    if (!bridgeUrl) return res.status(400).json({ message: "bridgeUrl required" });
+    const result = await testMT5Bridge(bridgeUrl);
+    res.json(result);
   });
 
   return httpServer;

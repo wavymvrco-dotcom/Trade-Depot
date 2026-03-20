@@ -4,7 +4,8 @@ import {
   Settings as SettingsIcon, Bell, Shield, LogOut, Save,
   CheckCircle2, XCircle, Loader2, Wifi, Eye, EyeOff,
   PlugZap, Monitor, CandlestickChart, Building2, Server,
-  AlertCircle, Bot, LineChart, User, RefreshCw, Radio, BarChart2
+  AlertCircle, Bot, LineChart, User, RefreshCw, Radio, BarChart2,
+  Mail, Send, Link2, Copy,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -73,6 +74,51 @@ export default function Settings() {
   const [bkStatus, setBkStatus] = useState<TestStatus>("idle");
   const [bkMsg, setBkMsg] = useState("");
 
+  // Email notifications
+  const [emailAddress, setEmailAddress] = useState("");
+  const [emailNotifications, setEmailNotifications] = useState(false);
+  const [smtpHost, setSmtpHost] = useState("");
+  const [smtpPort, setSmtpPort] = useState("587");
+  const [smtpUser, setSmtpUser] = useState("");
+  const [smtpPass, setSmtpPass] = useState("");
+  const [emailTestStatus, setEmailTestStatus] = useState<TestStatus>("idle");
+  const [emailTestMsg, setEmailTestMsg] = useState("");
+
+  // MT5 Bridge
+  const [mt5BridgeUrl, setMt5BridgeUrl] = useState("");
+  const [mt5Status, setMt5Status] = useState<TestStatus>("idle");
+  const [mt5Msg, setMt5Msg] = useState("");
+
+  const testMT5 = async () => {
+    if (!mt5BridgeUrl.trim()) { setMt5Msg("Enter bridge URL first."); setMt5Status("failed"); return; }
+    setMt5Status("testing"); setMt5Msg("");
+    try {
+      const res = await apiRequest("POST", "/api/broker/mt5/test", { bridgeUrl: mt5BridgeUrl });
+      const data = await res.json();
+      setMt5Status(data.connected ? "connected" : "failed");
+      setMt5Msg(data.message || (data.connected ? "Connected!" : "Failed"));
+    } catch { setMt5Status("failed"); setMt5Msg("Network error."); }
+  };
+
+  const testEmail = async () => {
+    setEmailTestStatus("testing"); setEmailTestMsg("");
+    try {
+      const res = await apiRequest("POST", "/api/email/test", { email: emailAddress });
+      const data = await res.json();
+      setEmailTestStatus(data.ok ? "connected" : "failed");
+      setEmailTestMsg(data.message || (data.ok ? "Test email sent!" : "Failed"));
+    } catch { setEmailTestStatus("failed"); setEmailTestMsg("Network error."); }
+  };
+
+  const saveEmailSettings = async () => {
+    await saveSettings.mutateAsync({
+      emailAddress, emailNotifications, smtpHost,
+      smtpPort: smtpPort ? parseInt(smtpPort) : undefined,
+      smtpUser, smtpPass,
+    } as any);
+    toast({ title: "Email settings saved", className: "border-green-500/50" });
+  };
+
   // Market data (Twelve Data)
   const { data: marketStatusRaw, refetch: refetchMarketStatus } = useMarketStatus();
   const marketStatus = marketStatusRaw as any;
@@ -139,6 +185,13 @@ export default function Settings() {
       setNotifications(settings.notifications ?? true);
       setAutoTrade(settings.autoTrade ?? false);
       setRiskMode(settings.riskMode ?? "moderate");
+      // Email settings
+      const s = settings as any;
+      setEmailAddress(s.emailAddress ?? "");
+      setEmailNotifications(s.emailNotifications ?? false);
+      setSmtpHost(s.smtpHost ?? "");
+      setSmtpPort(String(s.smtpPort ?? "587"));
+      setSmtpUser(s.smtpUser ?? "");
     }
   }, [settings]);
 
@@ -598,6 +651,108 @@ export default function Settings() {
                       {saveSettings.isPending ? "Saving…" : "Save Preferences"}
                     </Button>
                   </div>
+                </div>
+              </motion.div>
+            </div>
+
+            {/* ━━━━ EMAIL NOTIFICATIONS ━━━━ */}
+            <div>
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3 px-1">Email Notifications</p>
+              <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.22 }}
+                className="bg-card/50 border border-border rounded-xl p-5 space-y-4">
+                <div className="flex items-center justify-between py-1">
+                  <div>
+                    <p className="text-sm font-medium">Email Trade Alerts</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Receive an email when a trade opens, closes, or hits SL/TP</p>
+                  </div>
+                  <Switch checked={emailNotifications} onCheckedChange={setEmailNotifications} />
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <Label className="text-xs text-muted-foreground mb-1 block">Email Address</Label>
+                    <Input value={emailAddress} onChange={e => setEmailAddress(e.target.value)} placeholder="you@example.com" type="email" data-testid="input-email-address" />
+                  </div>
+                  <div>
+                    <Label className="text-xs text-muted-foreground mb-1 block">SMTP Host (optional)</Label>
+                    <Input value={smtpHost} onChange={e => setSmtpHost(e.target.value)} placeholder="smtp.gmail.com" data-testid="input-smtp-host" />
+                  </div>
+                  <div>
+                    <Label className="text-xs text-muted-foreground mb-1 block">SMTP Port</Label>
+                    <Input value={smtpPort} onChange={e => setSmtpPort(e.target.value)} placeholder="587" data-testid="input-smtp-port" />
+                  </div>
+                  <div>
+                    <Label className="text-xs text-muted-foreground mb-1 block">SMTP Username</Label>
+                    <Input value={smtpUser} onChange={e => setSmtpUser(e.target.value)} placeholder="user@gmail.com" data-testid="input-smtp-user" />
+                  </div>
+                  <div>
+                    <Label className="text-xs text-muted-foreground mb-1 block">SMTP Password / App Password</Label>
+                    <Input value={smtpPass} onChange={e => setSmtpPass(e.target.value)} type="password" placeholder="••••••••" data-testid="input-smtp-pass" />
+                  </div>
+                </div>
+                {emailTestMsg && (
+                  <p className={cn("text-xs flex items-center gap-1.5", emailTestStatus === "connected" ? "text-green-400" : "text-red-400")}>
+                    {emailTestStatus === "connected" ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
+                    {emailTestMsg}
+                  </p>
+                )}
+                <div className="flex gap-2">
+                  <Button variant="outline" className="flex-1 gap-2 text-xs" onClick={testEmail} disabled={!emailAddress || emailTestStatus === "testing"} data-testid="button-test-email">
+                    {emailTestStatus === "testing" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                    Send Test Email
+                  </Button>
+                  <Button className="flex-1 gap-2 text-xs" onClick={saveEmailSettings} disabled={saveSettings.isPending} data-testid="button-save-email">
+                    <Save className="w-3.5 h-3.5" />
+                    {saveSettings.isPending ? "Saving..." : "Save Settings"}
+                  </Button>
+                </div>
+              </motion.div>
+            </div>
+
+            {/* ━━━━ MT5 BRIDGE ━━━━ */}
+            <div>
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3 px-1">MT5 JSON Bridge</p>
+              <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.23 }}
+                className="bg-card/50 border border-border rounded-xl p-5 space-y-3">
+                <p className="text-xs text-muted-foreground">For direct MT5 execution, run the MQL5-JSON-API bridge on your MT5 terminal and enter its URL below.</p>
+                <div>
+                  <Label className="text-xs text-muted-foreground mb-1 block">Bridge URL</Label>
+                  <Input value={mt5BridgeUrl} onChange={e => setMt5BridgeUrl(e.target.value)} placeholder="http://localhost:8080" data-testid="input-mt5-bridge-url" />
+                </div>
+                {mt5Msg && (
+                  <p className={cn("text-xs flex items-center gap-1.5", mt5Status === "connected" ? "text-green-400" : "text-red-400")}>
+                    {mt5Status === "connected" ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
+                    {mt5Msg}
+                  </p>
+                )}
+                <Button variant="outline" className="w-full gap-2 text-xs" onClick={testMT5} disabled={!mt5BridgeUrl || mt5Status === "testing"} data-testid="button-test-mt5">
+                  {mt5Status === "testing" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Server className="w-3.5 h-3.5" />}
+                  Test MT5 Bridge Connection
+                </Button>
+              </motion.div>
+            </div>
+
+            {/* ━━━━ TRADINGVIEW WEBHOOK ━━━━ */}
+            <div>
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3 px-1">TradingView Webhook</p>
+              <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.24 }}
+                className="bg-card/50 border border-border rounded-xl p-5 space-y-3">
+                <p className="text-xs text-muted-foreground">Send TradingView alerts directly to your account. Use your TradingView username as the webhook token.</p>
+                <div>
+                  <Label className="text-xs text-muted-foreground mb-1 block">Webhook URL</Label>
+                  <div className="flex gap-2">
+                    <Input value={`${window.location.origin}/api/webhook/tradingview`} readOnly className="font-mono text-xs" data-testid="input-webhook-url" />
+                    <Button variant="outline" size="icon" className="shrink-0" onClick={() => { navigator.clipboard.writeText(`${window.location.origin}/api/webhook/tradingview`); toast({ title: "Copied!" }); }} data-testid="button-copy-webhook">
+                      <Copy className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                </div>
+                <div>
+                  <Label className="text-xs text-muted-foreground mb-1 block">Webhook Token (use your TradingView username)</Label>
+                  <Input value={tvUsername} readOnly className="font-mono text-xs bg-muted/20" />
+                </div>
+                <div className="text-xs text-muted-foreground bg-muted/20 rounded-lg p-3 space-y-1">
+                  <p className="font-semibold">Alert message format:</p>
+                  <code className="text-primary block">{'{"token":"YOUR_TV_USERNAME","action":"BUY","symbol":"EURUSD","price":"{{close}}"}'}</code>
                 </div>
               </motion.div>
             </div>
