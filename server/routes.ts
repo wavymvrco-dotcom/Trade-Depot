@@ -12,6 +12,7 @@ import { sendEmail, verifySmtp, tradeAlertHtml } from "./email";
 import { insertStrategySchema, insertPositionSchema, insertUserSchema, insertPriceAlertSchema, insertNotificationSchema, insertTradeJournalSchema, insertMarketplaceSchema } from "@shared/schema";
 import { generateTradeReview, getAllKnowledge, getTradeReviews, getTradeReviewByPosition, generateWeeklyReport } from "./ai-knowledge";
 import { getRiskDashboard, getRiskLimits, updateRiskLimits, resumeTrading } from "./risk";
+import { saveSubscription, removeSubscription, sendPushToUser } from "./push";
 import { z } from "zod";
 
 const BCRYPT_ROUNDS = 12;
@@ -122,6 +123,16 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     const { symbol } = req.body;
     const signal = await generateAiSignal(userId, symbol);
     res.json(signal);
+    // Push notification for new high-confidence signal
+    if (signal && (signal.confidence ?? 0) >= 75) {
+      const dir = signal.direction === "BUY" ? "📈" : "📉";
+      sendPushToUser(userId, {
+        title: `${dir} AI Signal — ${signal.symbol}`,
+        body: `${signal.direction} · Confidence ${signal.confidence}% · Entry ${signal.entryPrice}`,
+        tag: "signal",
+        data: { url: "/" },
+      }).catch(() => {});
+    }
   });
 
   // ── Strategy momentum forecast ──────────────────────────────────────────────
@@ -301,6 +312,17 @@ Respond ONLY with this JSON:
       const position = await storage.closePosition(id, closePrice, profit);
       if (!position) return res.status(404).json({ message: "Position not found" });
       res.json(position);
+      // Send push notification for trade close
+      if (position) {
+        const pl = position.profit ?? 0;
+        const emoji = pl >= 0 ? "✅" : "❌";
+        sendPushToUser(userId, {
+          title: `${emoji} Trade Closed — ${position.symbol}`,
+          body: `${position.type.toUpperCase()} closed at ${closePrice} · P&L: ${pl >= 0 ? "+" : ""}$${pl.toFixed(2)}`,
+          tag: "trade-close",
+          data: { url: "/journal" },
+        }).catch(() => {});
+      }
       // Fire AI trade review asynchronously (non-blocking)
       if (position) {
         generateTradeReview({
@@ -690,6 +712,51 @@ Respond ONLY with this JSON:
     const userId = (req.session as any)?.userId || DEMO_USER_ID;
     await storage.markAllNotificationsRead(userId);
     res.json({ ok: true });
+  });
+
+  // ── Web Push Notifications ──────────────────────────────────────────────────
+  app.get("/api/push/vapid-public-key", (_req: Request, res: Response) => {
+    res.json({ publicKey: process.env.VAPID_PUBLIC_KEY || "" });
+  });
+
+  app.post("/api/push/subscribe", async (req: Request, res: Response) => {
+    try {
+      const userId = (req.session as any)?.userId || DEMO_USER_ID;
+      const { endpoint, keys } = req.body;
+      if (!endpoint || !keys?.p256dh || !keys?.auth) {
+        return res.status(400).json({ message: "Invalid subscription object" });
+      }
+      await saveSubscription(userId, { endpoint, keys });
+      res.json({ ok: true });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  app.post("/api/push/unsubscribe", async (req: Request, res: Response) => {
+    try {
+      const userId = (req.session as any)?.userId || DEMO_USER_ID;
+      const { endpoint } = req.body;
+      if (endpoint) await removeSubscription(userId, endpoint);
+      res.json({ ok: true });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  app.post("/api/push/test", async (req: Request, res: Response) => {
+    try {
+      const userId = (req.session as any)?.userId || DEMO_USER_ID;
+      const sent = await sendPushToUser(userId, {
+        title: "📊 TradeAI Connected",
+        body: "Push notifications are working! You'll receive trade alerts and signals here.",
+        tag: "test",
+        data: { url: "/" },
+      });
+      res.json({ ok: true, sent: sent ?? 0 });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
   });
 
   // ── Economic Calendar ───────────────────────────────────────────────────────

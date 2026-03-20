@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { users, strategies, positions, aiSignals, userSettings, priceAlerts, notifications, watchlist, tradeJournal, strategyMarketplace, marketplaceVotes } from "@shared/schema";
+import { users, strategies, positions, aiSignals, userSettings, priceAlerts, notifications, watchlist, tradeJournal, strategyMarketplace, marketplaceVotes, pushSubscriptions } from "@shared/schema";
 import type {
   User, InsertUser,
   Strategy, InsertStrategy,

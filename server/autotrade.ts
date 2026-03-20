@@ -3,6 +3,7 @@ import { generateAiSignal } from "./ai-engine";
 import { fetchLivePrices } from "./marketdata";
 import { placeOandaOrder, closeOandaTrade } from "./brokers/oanda";
 import { calcProfit as sharedCalcProfit, getSymbolConfig } from "./pips";
+import { sendPushToUser } from "./push";
 
 let running = false;
 

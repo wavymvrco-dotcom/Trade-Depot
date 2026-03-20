@@ -294,6 +294,19 @@ export const insertTradeReviewSchema = createInsertSchema(tradeReviews).omit({ i
 export type InsertTradeReview = z.infer<typeof insertTradeReviewSchema>;
 export type TradeReview = typeof tradeReviews.$inferSelect;
 
+// ─── Push Subscriptions ───────────────────────────────────────────────────────
+export const pushSubscriptions = pgTable("push_subscriptions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  endpoint: text("endpoint").notNull().unique(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+export const insertPushSubscriptionSchema = createInsertSchema(pushSubscriptions).omit({ id: true, createdAt: true });
+export type InsertPushSubscription = z.infer<typeof insertPushSubscriptionSchema>;
+export type PushSubscription = typeof pushSubscriptions.$inferSelect;
+
 // ─── Risk Limits (per-user) ───────────────────────────────────────────────────
 export const riskLimits = pgTable("risk_limits", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

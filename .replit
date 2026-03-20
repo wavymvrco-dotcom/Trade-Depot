@@ -48,3 +48,10 @@ waitForPort = 5000
 
 [agent]
 mockupState = "FULLSTACK"
+
+[userenv]
+
+[userenv.shared]
+VAPID_PUBLIC_KEY = "BIqkDyvwO1DZwu4Rw55O_yOElU3BTQwFWQUZKlic1WzqRwVS-AH-z2lkXKAPQMBnM-kZTkC14UF4kXiLTWN6BzU"
+VAPID_PRIVATE_KEY = "7SnHzGqYnhMnCv1C35l9QTDACDq4BM5edLJaYjHYKRo"
+VAPID_EMAIL = "mailto:admin@tradeai.app"
