@@ -104,6 +104,7 @@ export const userSettings = pgTable("user_settings", {
   // Connection status
   brokerConnected: boolean("broker_connected").default(false),
   brokerConnectedAt: timestamp("broker_connected_at"),
+  brokerBalance: real("broker_balance").default(10000),
   // TradingView
   tradingViewUser: text("tradingview_user"),
   tradingviewConnected: boolean("tradingview_connected").default(false),

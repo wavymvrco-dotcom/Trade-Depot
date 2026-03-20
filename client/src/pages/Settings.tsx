@@ -61,6 +61,7 @@ export default function Settings() {
   const [mql5Password, setMql5Password] = useState("");
   const [mql5Server, setMql5Server] = useState("");
   const [brokerApiKey, setBrokerApiKey] = useState("");
+  const [brokerBalance, setBrokerBalance] = useState("");
   const [showBrokerPass, setShowBrokerPass] = useState(false);
 
   // Preferences
@@ -182,6 +183,7 @@ export default function Settings() {
       setMql5Password(settings.mql5Password ?? "");
       setMql5Server(settings.brokerServer ?? "");
       setBrokerApiKey(settings.brokerApiKey ?? "");
+      setBrokerBalance(settings.brokerBalance ? String(settings.brokerBalance) : "");
       setNotifications(settings.notifications ?? true);
       setAutoTrade(settings.autoTrade ?? false);
       setRiskMode(settings.riskMode ?? "moderate");
@@ -210,7 +212,7 @@ export default function Settings() {
     setBkStatus("testing"); setBkMsg("");
     try {
       const res = await apiRequest("POST", "/api/settings/test-broker", {
-        brokerType, mql5Account, mql5Password, brokerServer: mql5Server, brokerApiKey,
+        brokerType, mql5Account, mql5Password, brokerServer: mql5Server, brokerApiKey, brokerBalance,
       });
       const data = await res.json();
       setBkStatus(data.connected ? "connected" : "failed");
@@ -549,10 +551,16 @@ export default function Settings() {
                   {/* Credential fields */}
                   <AnimatePresence mode="wait">
                     {brokerType === "demo" && (
-                      <motion.div key="demo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                        className="p-3 bg-green-500/8 border border-green-500/20 rounded-lg text-xs text-muted-foreground">
-                        <p className="font-semibold text-green-400 mb-0.5">Paper Trading Mode</p>
-                        $100,000 virtual balance. All trades simulated, zero real-money risk.
+                      <motion.div key="demo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-2.5">
+                        <div className="p-3 bg-green-500/8 border border-green-500/20 rounded-lg text-xs text-muted-foreground">
+                          <p className="font-semibold text-green-400 mb-0.5">Paper Trading Mode</p>
+                          All trades simulated — zero real-money risk.
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs font-semibold text-muted-foreground">Starting Account Balance (USD)</Label>
+                          <Input type="number" min="100" placeholder="e.g. 10000" value={brokerBalance} onChange={(e) => { setBrokerBalance(e.target.value); setBkStatus("idle"); }} className="h-10 bg-background/60 text-sm" data-testid="input-broker-balance" />
+                          <p className="text-[11px] text-muted-foreground">Set this to match your account so P&amp;L tracking is accurate.</p>
+                        </div>
                       </motion.div>
                     )}
                     {brokerType === "mql5" && (
@@ -576,6 +584,11 @@ export default function Settings() {
                             </button>
                           </div>
                           <p className="text-[11px] text-muted-foreground">Use the Investor (read-only) password, not your master password.</p>
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs font-semibold text-muted-foreground">Account Balance (USD)</Label>
+                          <Input type="number" min="100" placeholder="e.g. 50000" value={brokerBalance} onChange={(e) => { setBrokerBalance(e.target.value); setBkStatus("idle"); }} className="h-10 bg-background/60 text-sm" data-testid="input-broker-balance" />
+                          <p className="text-[11px] text-muted-foreground">Enter your actual MT5 demo account balance so the dashboard reflects it correctly.</p>
                         </div>
                       </motion.div>
                     )}

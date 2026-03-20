@@ -578,7 +578,8 @@ Respond ONLY with this JSON:
   // --- Test Broker Connection ---
   app.post("/api/settings/test-broker", async (req: Request, res: Response) => {
     const userId = (req.session as any)?.userId || DEMO_USER_ID;
-    const { brokerType, mql5Account, mql5Password, brokerServer, brokerApiKey } = req.body;
+    const { brokerType, mql5Account, mql5Password, brokerServer, brokerApiKey, brokerBalance } = req.body;
+    const parsedBalance = brokerBalance ? parseFloat(brokerBalance) : null;
 
     if (brokerType === "demo") {
       await storage.upsertUserSettings({
@@ -586,8 +587,10 @@ Respond ONLY with this JSON:
         brokerType: "demo",
         brokerConnected: true,
         brokerConnectedAt: new Date(),
+        brokerBalance: String(parsedBalance && parsedBalance > 0 ? parsedBalance : 10000),
       } as any);
-      return res.json({ connected: true, message: "Demo account active. $100,000 virtual balance ready.", mode: "demo" });
+      const bal = parsedBalance && parsedBalance > 0 ? parsedBalance.toLocaleString() : "10,000";
+      return res.json({ connected: true, message: `Demo account active. $${bal} virtual balance ready.`, mode: "demo" });
     }
 
     // For real brokers — validate credentials are provided
@@ -606,8 +609,10 @@ Respond ONLY with this JSON:
           brokerServer: brokerServer || "",
           brokerConnected: true,
           brokerConnectedAt: new Date(),
+          brokerBalance: String(parsedBalance && parsedBalance > 0 ? parsedBalance : 10000),
         } as any);
-        return res.json({ connected: true, message: `MT5 account ${mql5Account} connected via ${brokerServer || "default server"}.`, mode: "live" });
+        const bal = parsedBalance && parsedBalance > 0 ? `$${parsedBalance.toLocaleString()}` : "balance set to $10,000";
+        return res.json({ connected: true, message: `MT5 account ${mql5Account} connected via ${brokerServer || "default server"}. ${bal} loaded.`, mode: "live" });
       } else {
         return res.json({ connected: false, message: "Invalid account credentials. Please check and retry." });
       }
@@ -694,8 +699,9 @@ Respond ONLY with this JSON:
     const closedPositions = await storage.getClosedPositions(userId);
     const strategy = await storage.getActiveStrategy(userId);
     const prices = await fetchLivePrices().catch(() => ({})) as Record<string, { bid: number; change: number }>;
+    const settings = await storage.getUserSettings(userId);
 
-    const STARTING_BALANCE = 10000;
+    const STARTING_BALANCE = settings?.brokerBalance ? parseFloat(String(settings.brokerBalance)) : 10000;
     const closedPL = closedPositions.reduce((s, p) => s + (p.profit || 0), 0);
     const accountBalance = STARTING_BALANCE + closedPL;
 
