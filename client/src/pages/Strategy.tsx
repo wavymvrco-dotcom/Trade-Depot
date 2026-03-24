@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Target, Search, Zap, Save, RotateCcw, Bot, Shield, CheckCircle2,
   AlertTriangle, TrendingUp, TrendingDown, RefreshCw, DollarSign,
-  BarChart2, Info,
+  BarChart2, Info, XCircle, Lightbulb, Sparkles, ChevronRight, FlaskConical,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect, useCallback } from "react";
@@ -94,6 +94,247 @@ function getRiskWarnings(
     });
   }
   return warnings;
+}
+
+// ─── Strategy Analysis Panel ──────────────────────────────────────────────────
+
+interface AnalysisIssue {
+  severity: "critical" | "warning" | "info";
+  field: string;
+  message: string;
+  fix: string;
+}
+
+interface AnalysisAlternative {
+  name: string;
+  style: string;
+  goal: string;
+  riskPercent: number;
+  maxPositions: number;
+  rrRatio: number;
+  description: string;
+  rationale: string;
+  historicalEdge: string;
+}
+
+interface AnalysisResult {
+  verdict: "strong" | "adequate" | "risky" | "flawed";
+  issues: AnalysisIssue[];
+  alternatives: AnalysisAlternative[];
+  aiAnalysis: { summary: string; deepInsight: string; hybridSuggestion: string } | null;
+  analyzedAt: number;
+}
+
+const VERDICT_CONFIG = {
+  strong:   { label: "Strategy Looks Solid",     color: "text-green-400",  bg: "bg-green-500/10  border-green-500/30",  icon: CheckCircle2 },
+  adequate: { label: "Workable — Improvements Suggested", color: "text-yellow-400", bg: "bg-yellow-500/10 border-yellow-500/30", icon: AlertTriangle },
+  risky:    { label: "High Risk — Likely Unprofitable",   color: "text-orange-400", bg: "bg-orange-500/10 border-orange-500/30", icon: AlertTriangle },
+  flawed:   { label: "Critical Flaws Detected",  color: "text-red-400",    bg: "bg-red-500/10    border-red-500/30",    icon: XCircle },
+};
+
+function StrategyAnalysisPanel({
+  form,
+  onApplyAlternative,
+}: {
+  form: { style: string; goal: string; riskPercent: number; maxPositions: number; rrRatio: number; accountSize: number; description: string };
+  onApplyAlternative: (alt: AnalysisAlternative) => void;
+}) {
+  const [result, setResult] = useState<AnalysisResult | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [expandedIssue, setExpandedIssue] = useState<number | null>(null);
+  const [expandedAlt, setExpandedAlt] = useState<number | null>(null);
+
+  const analyze = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await apiRequest("POST", "/api/strategy/analyze", form);
+      const data = await res.json();
+      setResult(data);
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [form]);
+
+  const verdict = result ? VERDICT_CONFIG[result.verdict] : null;
+  const VerdictIcon = verdict?.icon;
+
+  return (
+    <div className="bg-card/50 border border-border rounded-xl overflow-hidden">
+      <div className="bg-card/70 px-4 py-3 border-b border-border flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <FlaskConical className="w-4 h-4 text-primary" />
+          <span className="font-bold text-sm">AI Strategy Analysis</span>
+          {result && (
+            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${verdict?.bg} ${verdict?.color}`}>
+              {result.verdict.toUpperCase()}
+            </span>
+          )}
+        </div>
+        <button
+          onClick={analyze}
+          disabled={loading}
+          data-testid="button-analyze-strategy"
+          className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-md bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 transition-colors disabled:opacity-50"
+        >
+          {loading ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+          {loading ? "Analyzing…" : result ? "Re-analyze" : "Analyze Strategy"}
+        </button>
+      </div>
+
+      <div className="p-4 space-y-4">
+        {!result && !loading && !error && (
+          <div className="text-center py-8 text-muted-foreground text-sm space-y-2">
+            <Lightbulb className="w-8 h-8 mx-auto opacity-30" />
+            <p>Click <strong className="text-foreground">Analyze Strategy</strong> to get a data-backed critique of your current settings — including specific flaws, rebuttals, and recommended alternatives.</p>
+          </div>
+        )}
+
+        {error && !loading && (
+          <div className="text-center py-4 text-destructive text-sm">{error}</div>
+        )}
+
+        {result && !loading && (
+          <AnimatePresence mode="wait">
+            <motion.div key={result.analyzedAt} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
+
+              {/* Verdict banner */}
+              <div className={`flex items-start gap-3 p-3 rounded-lg border ${verdict?.bg}`}>
+                {VerdictIcon && <VerdictIcon className={`w-5 h-5 shrink-0 mt-0.5 ${verdict?.color}`} />}
+                <div>
+                  <p className={`font-bold text-sm ${verdict?.color}`}>{verdict?.label}</p>
+                  {result.aiAnalysis?.summary && (
+                    <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{result.aiAnalysis.summary}</p>
+                  )}
+                  {!result.aiAnalysis && (
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {result.issues.length === 0
+                        ? "Your parameters align with institutional risk management standards."
+                        : `${result.issues.length} issue${result.issues.length > 1 ? "s" : ""} identified below. Connect an AI provider in Settings for deeper analysis.`}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* Issues */}
+              {result.issues.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">Issues Found ({result.issues.length})</p>
+                  {result.issues.map((issue, i) => (
+                    <div key={i} data-testid={`issue-card-${i}`} className="rounded-lg border overflow-hidden">
+                      <button
+                        className={`w-full flex items-center gap-3 p-3 text-left hover:bg-muted/20 transition-colors ${
+                          issue.severity === "critical" ? "border-red-500/30 bg-red-500/5" :
+                          issue.severity === "warning"  ? "border-yellow-500/30 bg-yellow-500/5" :
+                          "border-blue-500/30 bg-blue-500/5"
+                        }`}
+                        onClick={() => setExpandedIssue(expandedIssue === i ? null : i)}
+                      >
+                        {issue.severity === "critical"
+                          ? <XCircle className="w-4 h-4 text-red-400 shrink-0" />
+                          : issue.severity === "warning"
+                          ? <AlertTriangle className="w-4 h-4 text-yellow-400 shrink-0" />
+                          : <Info className="w-4 h-4 text-blue-400 shrink-0" />}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${
+                              issue.severity === "critical" ? "bg-red-500/20 text-red-400" :
+                              issue.severity === "warning"  ? "bg-yellow-500/20 text-yellow-400" :
+                              "bg-blue-500/20 text-blue-400"
+                            }`}>{issue.severity}</span>
+                            <span className="text-xs font-semibold capitalize">{issue.field.replace(/([A-Z])/g, ' $1').trim()}</span>
+                          </div>
+                          <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{issue.message}</p>
+                        </div>
+                        <ChevronRight className={`w-4 h-4 text-muted-foreground shrink-0 transition-transform ${expandedIssue === i ? "rotate-90" : ""}`} />
+                      </button>
+                      {expandedIssue === i && (
+                        <div className="px-4 py-3 bg-muted/10 border-t border-border/50 space-y-2">
+                          <p className="text-xs text-foreground leading-relaxed">{issue.message}</p>
+                          <div className="flex items-start gap-2 pt-1">
+                            <Lightbulb className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
+                            <p className="text-xs text-primary leading-relaxed"><strong>Fix: </strong>{issue.fix}</p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* AI Deep Insight */}
+              {result.aiAnalysis?.deepInsight && (
+                <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <Bot className="w-4 h-4 text-primary" />
+                    <span className="text-xs font-bold text-primary">AI Deep Insight</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{result.aiAnalysis.deepInsight}</p>
+                  {result.aiAnalysis.hybridSuggestion && (
+                    <div className="pt-1 border-t border-primary/10">
+                      <p className="text-[10px] font-mono uppercase tracking-wider text-primary mb-1">Hybrid Strategy Suggestion</p>
+                      <p className="text-xs text-foreground leading-relaxed">{result.aiAnalysis.hybridSuggestion}</p>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Alternative Strategies */}
+              {result.alternatives.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">Recommended Alternatives ({result.alternatives.length})</p>
+                  {result.alternatives.map((alt, i) => (
+                    <div key={i} data-testid={`alt-strategy-${i}`} className="rounded-lg border border-border overflow-hidden">
+                      <button
+                        className="w-full flex items-center gap-3 p-3 text-left hover:bg-muted/10 transition-colors bg-card/30"
+                        onClick={() => setExpandedAlt(expandedAlt === i ? null : i)}
+                      >
+                        <TrendingUp className="w-4 h-4 text-green-400 shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-bold">{alt.name}</p>
+                          <p className="text-[10px] text-muted-foreground">{STYLE_LABELS[alt.style]} · {(alt.riskPercent)}% risk · 1:{alt.rrRatio} R:R · Max {alt.maxPositions} positions</p>
+                        </div>
+                        <ChevronRight className={`w-4 h-4 text-muted-foreground shrink-0 transition-transform ${expandedAlt === i ? "rotate-90" : ""}`} />
+                      </button>
+                      {expandedAlt === i && (
+                        <div className="px-4 py-3 bg-muted/10 border-t border-border/50 space-y-3">
+                          <p className="text-xs text-muted-foreground leading-relaxed">{alt.rationale}</p>
+                          <div className="flex items-start gap-2">
+                            <BarChart2 className="w-3.5 h-3.5 text-green-400 shrink-0 mt-0.5" />
+                            <p className="text-xs text-green-400 leading-relaxed">{alt.historicalEdge}</p>
+                          </div>
+                          <p className="text-[10px] font-mono text-muted-foreground border-t border-border/30 pt-2">AI Instructions: <span className="text-foreground">{alt.description}</span></p>
+                          <Button
+                            size="sm"
+                            className="w-full bg-primary/10 text-primary border border-primary/30 hover:bg-primary/20 text-xs"
+                            onClick={() => onApplyAlternative(alt)}
+                            data-testid={`button-apply-alt-${i}`}
+                          >
+                            Apply This Strategy
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {result.issues.length === 0 && result.alternatives.length === 0 && (
+                <div className="flex items-center gap-2 text-green-400 text-xs p-2 rounded-lg bg-green-500/5 border border-green-500/20">
+                  <CheckCircle2 className="w-4 h-4" />
+                  Your strategy is well-configured. No critical changes recommended.
+                </div>
+              )}
+
+            </motion.div>
+          </AnimatePresence>
+        )}
+      </div>
+    </div>
+  );
 }
 
 // ─── Forecast panel ───────────────────────────────────────────────────────────
@@ -702,8 +943,29 @@ export default function Strategy() {
                     </div>
                   </div>
 
-                  {/* Right: risk panel + forecast */}
+                  {/* Right: analysis + risk panel + forecast */}
                   <div className="space-y-5">
+                    <StrategyAnalysisPanel
+                      form={form}
+                      onApplyAlternative={(alt) => {
+                        setForm(f => ({
+                          ...f,
+                          style: alt.style,
+                          goal: alt.goal,
+                          riskPercent: alt.riskPercent,
+                          maxPositions: alt.maxPositions,
+                          rrRatio: alt.rrRatio,
+                          description: alt.description,
+                          name: alt.name,
+                        }));
+                        toast({
+                          title: "Strategy Applied",
+                          description: `"${alt.name}" has been loaded into the builder. Review and save to activate it.`,
+                          className: "border-primary/50",
+                        });
+                      }}
+                    />
+
                     <RiskPanel
                       accountSize={form.accountSize}
                       riskPercent={form.riskPercent}
