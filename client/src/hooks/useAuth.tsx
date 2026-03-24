@@ -4,6 +4,8 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 interface User {
   id: string;
   username: string;
+  isAdmin: boolean;
+  isBanned: boolean;
 }
 
 interface AuthContextType {

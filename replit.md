@@ -11,6 +11,13 @@ Full-stack autonomous AI trading terminal with adaptive AI learning, multi-broke
 - **Auth**: bcrypt password hashing (12 rounds) with legacy plain-text auto-upgrade on login
 - **Real-time**: WebSocket price feed at `/ws/prices` (3s broadcast interval)
 
+## Admin System
+- **Admin Panel**: Full admin dashboard at `/admin` — visible in sidebar only for admins
+- **Admin DB fields**: `users.is_admin`, `users.is_banned`, `users.ban_reason`
+- **Admin middleware**: `requireAdmin` on all `/api/admin/*` routes — checks session + isAdmin
+- **Initial setup**: Admin was seeded via DB for user `Yes`. To promote future users, use Admin Panel → Users → Make Admin
+- **Features**: Platform stats, user management (ban/unban/delete/promote/reset-password), all trades view, all signals view, marketplace moderation, broadcast notifications to all users
+
 ## Key Features
 
 ### AI System

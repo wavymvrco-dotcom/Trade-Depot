@@ -20,6 +20,12 @@ export interface IStorage {
   getAllUsers(): Promise<User[]>;
   createUser(user: InsertUser): Promise<User>;
   updateUserPassword(id: string, hashed: string): Promise<void>;
+  setUserAdmin(id: string, isAdmin: boolean): Promise<void>;
+  setUserBanned(id: string, isBanned: boolean, banReason?: string): Promise<void>;
+  deleteUser(id: string): Promise<void>;
+  getAllPositionsAdmin(): Promise<Position[]>;
+  getAllSignalsAdmin(limit?: number): Promise<AiSignal[]>;
+  getPlatformStats(): Promise<{ totalUsers: number; totalTrades: number; totalSignals: number; totalJournalEntries: number; totalAlerts: number; totalMarketplaceListings: number }>;
 
   getStrategiesByUser(userId: string): Promise<Strategy[]>;
   getActiveStrategy(userId: string): Promise<Strategy | undefined>;
@@ -347,6 +353,41 @@ export class DatabaseStorage implements IStorage {
     await db.update(strategyMarketplace)
       .set({ copyCount: sql`${strategyMarketplace.copyCount} + 1` })
       .where(eq(strategyMarketplace.id, marketplaceId));
+  }
+
+  async deleteMarketplaceListingAdmin(id: string) {
+    await db.delete(strategyMarketplace).where(eq(strategyMarketplace.id, id));
+  }
+  async setUserAdmin(id: string, isAdmin: boolean) {
+    await db.update(users).set({ isAdmin } as any).where(eq(users.id, id));
+  }
+  async setUserBanned(id: string, isBanned: boolean, banReason?: string) {
+    await db.update(users).set({ isBanned, banReason: banReason ?? null } as any).where(eq(users.id, id));
+  }
+  async deleteUser(id: string) {
+    await db.delete(users).where(eq(users.id, id));
+  }
+  async getAllPositionsAdmin() {
+    return db.select().from(positions).orderBy(desc(positions.openedAt)).limit(200);
+  }
+  async getAllSignalsAdmin(limit = 100) {
+    return db.select().from(aiSignals).orderBy(desc(aiSignals.createdAt)).limit(limit);
+  }
+  async getPlatformStats() {
+    const [uCount] = await db.select({ count: sql<number>`count(*)::int` }).from(users);
+    const [pCount] = await db.select({ count: sql<number>`count(*)::int` }).from(positions);
+    const [sCount] = await db.select({ count: sql<number>`count(*)::int` }).from(aiSignals);
+    const [jCount] = await db.select({ count: sql<number>`count(*)::int` }).from(tradeJournal);
+    const [aCount] = await db.select({ count: sql<number>`count(*)::int` }).from(priceAlerts);
+    const [mCount] = await db.select({ count: sql<number>`count(*)::int` }).from(strategyMarketplace);
+    return {
+      totalUsers: uCount?.count ?? 0,
+      totalTrades: pCount?.count ?? 0,
+      totalSignals: sCount?.count ?? 0,
+      totalJournalEntries: jCount?.count ?? 0,
+      totalAlerts: aCount?.count ?? 0,
+      totalMarketplaceListings: mCount?.count ?? 0,
+    };
   }
 }
 

@@ -79,8 +79,168 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.get("/api/auth/me", async (req: Request, res: Response) => {
     const userId = (req.session as any)?.userId || DEMO_USER_ID;
     const user = await storage.getUser(userId);
-    if (!user) return res.json({ id: DEMO_USER_ID, username: "demo" });
-    res.json({ id: user.id, username: user.username });
+    if (!user) return res.json({ id: DEMO_USER_ID, username: "demo", isAdmin: false, isBanned: false });
+    res.json({ id: user.id, username: user.username, isAdmin: (user as any).isAdmin ?? false, isBanned: (user as any).isBanned ?? false });
+  });
+
+  // ─── Admin middleware ────────────────────────────────────────────────────────
+  async function requireAdmin(req: Request, res: Response, next: () => void) {
+    const userId = (req.session as any)?.userId;
+    if (!userId) return res.status(401).json({ message: "Not authenticated" });
+    const user = await storage.getUser(userId);
+    if (!user || !(user as any).isAdmin) return res.status(403).json({ message: "Admin access required" });
+    (req as any).adminUser = user;
+    next();
+  }
+
+  // ─── Admin: Platform Stats ───────────────────────────────────────────────────
+  app.get("/api/admin/stats", requireAdmin as any, async (req: Request, res: Response) => {
+    try {
+      const stats = await storage.getPlatformStats();
+      const allUsers = await storage.getAllUsers();
+      const admins = allUsers.filter((u: any) => u.isAdmin).length;
+      const banned = allUsers.filter((u: any) => u.isBanned).length;
+      const recentUsers = allUsers.filter((u: any) => u.createdAt && new Date(u.createdAt) > new Date(Date.now() - 7 * 86400000)).length;
+      res.json({ ...stats, admins, banned, recentUsers });
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  // ─── Admin: User Management ──────────────────────────────────────────────────
+  app.get("/api/admin/users", requireAdmin as any, async (req: Request, res: Response) => {
+    try {
+      const allUsers = await storage.getAllUsers();
+      const enriched = await Promise.all(allUsers.map(async (u: any) => {
+        const [open, closed, signals] = await Promise.all([
+          storage.getOpenPositions(u.id),
+          storage.getClosedPositions(u.id),
+          storage.getRecentSignals(u.id, 10),
+        ]);
+        const totalPL = closed.reduce((s: number, p: any) => s + (p.profit ?? 0), 0);
+        return {
+          id: u.id, username: u.username, isAdmin: u.isAdmin ?? false,
+          isBanned: u.isBanned ?? false, banReason: u.banReason ?? null,
+          createdAt: u.createdAt,
+          openPositions: open.length, closedTrades: closed.length,
+          totalPL: Math.round(totalPL * 100) / 100,
+          signalCount: signals.length,
+        };
+      }));
+      res.json(enriched);
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.patch("/api/admin/users/:id/ban", requireAdmin as any, async (req: Request, res: Response) => {
+    try {
+      const { reason } = req.body;
+      await storage.setUserBanned(req.params.id, true, reason ?? "Banned by admin");
+      res.json({ ok: true });
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.patch("/api/admin/users/:id/unban", requireAdmin as any, async (req: Request, res: Response) => {
+    try {
+      await storage.setUserBanned(req.params.id, false);
+      res.json({ ok: true });
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.patch("/api/admin/users/:id/make-admin", requireAdmin as any, async (req: Request, res: Response) => {
+    try {
+      await storage.setUserAdmin(req.params.id, true);
+      res.json({ ok: true });
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.patch("/api/admin/users/:id/revoke-admin", requireAdmin as any, async (req: Request, res: Response) => {
+    try {
+      const adminUser = (req as any).adminUser;
+      if (req.params.id === adminUser.id) return res.status(400).json({ message: "Cannot revoke your own admin" });
+      await storage.setUserAdmin(req.params.id, false);
+      res.json({ ok: true });
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.post("/api/admin/users/:id/reset-password", requireAdmin as any, async (req: Request, res: Response) => {
+    try {
+      const { newPassword } = req.body;
+      if (!newPassword || newPassword.length < 4) return res.status(400).json({ message: "Password must be at least 4 characters" });
+      const hashed = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+      await storage.updateUserPassword(req.params.id, hashed);
+      res.json({ ok: true });
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.delete("/api/admin/users/:id", requireAdmin as any, async (req: Request, res: Response) => {
+    try {
+      const adminUser = (req as any).adminUser;
+      if (req.params.id === adminUser.id) return res.status(400).json({ message: "Cannot delete your own account" });
+      await storage.deleteUser(req.params.id);
+      res.json({ ok: true });
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  // ─── Admin: All Positions ────────────────────────────────────────────────────
+  app.get("/api/admin/positions", requireAdmin as any, async (_req: Request, res: Response) => {
+    try {
+      const all = await storage.getAllPositionsAdmin();
+      const allUsers = await storage.getAllUsers();
+      const userMap = Object.fromEntries(allUsers.map((u: any) => [u.id, u.username]));
+      res.json(all.map((p: any) => ({ ...p, username: userMap[p.userId] ?? p.userId })));
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  // ─── Admin: All Signals ──────────────────────────────────────────────────────
+  app.get("/api/admin/signals", requireAdmin as any, async (_req: Request, res: Response) => {
+    try {
+      const all = await storage.getAllSignalsAdmin(100);
+      const allUsers = await storage.getAllUsers();
+      const userMap = Object.fromEntries(allUsers.map((u: any) => [u.id, u.username]));
+      res.json(all.map((s: any) => ({ ...s, username: userMap[s.userId] ?? s.userId })));
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  // ─── Admin: All Marketplace ──────────────────────────────────────────────────
+  app.get("/api/admin/marketplace", requireAdmin as any, async (_req: Request, res: Response) => {
+    try {
+      const all = await storage.getMarketplaceListings(200);
+      res.json(all);
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.delete("/api/admin/marketplace/:id", requireAdmin as any, async (req: Request, res: Response) => {
+    try {
+      await (storage as any).deleteMarketplaceListingAdmin(req.params.id);
+      res.json({ ok: true });
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  // ─── Admin: Broadcast Notification ──────────────────────────────────────────
+  app.post("/api/admin/broadcast", requireAdmin as any, async (req: Request, res: Response) => {
+    try {
+      const { title, message, type = "info" } = req.body;
+      if (!title || !message) return res.status(400).json({ message: "Title and message are required" });
+      const allUsers = await storage.getAllUsers();
+      await Promise.all(allUsers.map((u: any) =>
+        storage.createNotification({ userId: u.id, type, title, message, read: false })
+      ));
+      res.json({ ok: true, sent: allUsers.length });
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  // ─── Admin: One-time setup (promote a user to admin if no admin exists) ──────
+  app.post("/api/admin/setup", async (req: Request, res: Response) => {
+    try {
+      const { username, setupKey } = req.body;
+      const envKey = process.env.ADMIN_SETUP_KEY;
+      if (!envKey || setupKey !== envKey) return res.status(403).json({ message: "Invalid setup key" });
+      const allUsers = await storage.getAllUsers();
+      const alreadyHasAdmin = allUsers.some((u: any) => u.isAdmin);
+      if (alreadyHasAdmin) return res.status(409).json({ message: "Admin already exists. Use the admin panel to manage admins." });
+      const user = await storage.getUserByUsername(username);
+      if (!user) return res.status(404).json({ message: "User not found" });
+      await storage.setUserAdmin(user.id, true);
+      res.json({ ok: true, message: `${username} is now an admin` });
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
   });
 
   // --- Market Prices (Twelve Data live feed, falls back to simulation) ---

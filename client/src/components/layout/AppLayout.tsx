@@ -1,10 +1,11 @@
 import { useState, useEffect } from "react";
+import { useAuth } from "@/hooks/useAuth";
 import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard, Newspaper, Settings, LineChart,
   Bot, Bell, HelpCircle, Menu, X, Target, Zap,
   TrendingUp, TrendingDown, CheckCircle2, Clock,
-  CalendarDays, BarChart2, BellRing, Check, GraduationCap, BookMarked, Store, Activity,
+  CalendarDays, BarChart2, BellRing, Check, GraduationCap, BookMarked, Store, Activity, Shield,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
@@ -129,6 +130,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [showInstallBanner, setShowInstallBanner] = useState(false);
+  const { user } = useAuth();
 
   useEffect(() => {
     if (isStandalone()) return;
@@ -152,6 +154,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     { icon: Store,           label: "Marketplace", path: "/marketplace" },
     { icon: Activity,        label: "Health Score", path: "/health" },
     { icon: Settings,        label: "Settings",    path: "/settings" },
+    ...((user as any)?.isAdmin ? [{ icon: Shield, label: "Admin Panel", path: "/admin" }] : []),
   ];
 
   return (
