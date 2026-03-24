@@ -466,6 +466,13 @@ export default function Strategy() {
                   ))}
                 </div>
 
+                {/* Momentum Forecast — always visible on Active Profile */}
+                <ForecastPanel
+                  style={strategy.style || "swing"}
+                  goal={strategy.goal || "balanced"}
+                  accountSize={(activeStrategy as any)?.accountSize ?? liveBalance}
+                />
+
                 <div className="grid md:grid-cols-2 gap-6">
                   {/* Risk parameters */}
                   <div className="bg-card/40 border border-border rounded-lg overflow-hidden">
