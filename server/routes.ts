@@ -235,7 +235,7 @@ Respond ONLY with this JSON:
     }
   });
 
-  // ── Strategy AI Analysis (rebuttal + recommendations) ──────────────────────
+  // ── Strategy AI Analysis (section-by-section scorecard) ────────────────────
   app.post("/api/strategy/analyze", async (req: Request, res: Response) => {
     try {
       const userId = (req.session as any)?.userId || DEMO_USER_ID;
@@ -245,90 +245,255 @@ Respond ONLY with this JSON:
       const provider = userSettings?.selectedAiProvider;
       const hasProvider = provider && provider !== "none" && userSettings;
 
-      // ── Heuristic scoring ────────────────────────────────────────────────────
-      type Issue = { severity: "critical" | "warning" | "info"; field: string; message: string; fix: string };
-      const issues: Issue[] = [];
-      const concurrentRisk = (riskPercent || 2) * (maxPositions || 3);
+      type Grade = "A" | "B" | "C" | "D" | "F";
+      type Status = "excellent" | "good" | "fair" | "poor" | "critical";
+      type Section = { key: string; name: string; score: number; grade: Grade; status: Status; summary: string; improvements: string[] };
 
-      const STYLE_MIN_ACCOUNT: Record<string, number> = {
-        scalp: 1000, day: 2000, swing: 500, position: 5000,
-      };
-      const STYLE_EXPECTED_RR: Record<string, number> = {
-        scalp: 1.5, day: 2.0, swing: 2.5, position: 3.0,
-      };
+      function toGrade(score: number): Grade {
+        if (score >= 88) return "A";
+        if (score >= 74) return "B";
+        if (score >= 58) return "C";
+        if (score >= 40) return "D";
+        return "F";
+      }
+      function toStatus(score: number): Status {
+        if (score >= 88) return "excellent";
+        if (score >= 74) return "good";
+        if (score >= 58) return "fair";
+        if (score >= 40) return "poor";
+        return "critical";
+      }
+
+      const STYLE_MIN_ACCOUNT: Record<string, number> = { scalp: 1000, day: 2000, swing: 500, position: 5000 };
+      const STYLE_EXPECTED_RR: Record<string, number>  = { scalp: 1.5, day: 2.0, swing: 2.5, position: 3.0 };
       const minAccount = STYLE_MIN_ACCOUNT[style] || 500;
       const expectedRR = STYLE_EXPECTED_RR[style] || 2.0;
+      const concurrentRisk = (riskPercent || 2) * (maxPositions || 3);
 
-      if (accountSize < minAccount) {
-        issues.push({
-          severity: "critical",
-          field: "accountSize",
-          message: `$${accountSize?.toLocaleString()} is underfunded for ${style === "scalp" ? "Scalping" : style === "day" ? "Day Trading" : style === "swing" ? "Swing Trading" : "Position Trading"}. You need at least $${minAccount.toLocaleString()} to cover spreads, drawdowns, and maintain margin during volatile moves.`,
-          fix: `Fund your account to at least $${minAccount.toLocaleString()}, or switch to ${accountSize < 500 ? "Swing Trading" : "Scalping"} which has a lower capital floor.`,
-        });
-      }
-      if (riskPercent > 3) {
-        issues.push({
-          severity: "critical",
-          field: "riskPercent",
-          message: `Risking ${riskPercent}% per trade means you only need ${Math.ceil(100 / riskPercent)} consecutive losses to blow your account. Studies of 10,000+ retail trader accounts show >3% risk per trade correlates with 87% account failure rate within 90 days.`,
-          fix: "Drop risk to 1–2% per trade. At 1.5%, a 10-loss streak only costs 15% — recoverable. At 5%, it's 50% — often unrecoverable psychologically and mathematically.",
-        });
-      } else if (riskPercent > 2) {
-        issues.push({
-          severity: "warning",
-          field: "riskPercent",
-          message: `${riskPercent}% risk per trade is above the institutional standard of 1–2%. Professional prop firms typically cap traders at 1% per trade with a 5% daily drawdown limit.`,
-          fix: "Consider 1.5–2% max. It still generates meaningful returns but protects against inevitable losing streaks.",
-        });
-      }
-      if (concurrentRisk > 15) {
-        issues.push({
-          severity: "critical",
-          field: "maxPositions",
-          message: `If all ${maxPositions} positions open simultaneously, you risk ${concurrentRisk.toFixed(1)}% of capital at once. This violates the core principle of diversified risk — one correlated market event (e.g., USD news) could trigger all stops at once.`,
-          fix: `Reduce to max ${Math.floor(10 / riskPercent)} positions at your current risk level, or reduce risk per trade to ${(10 / maxPositions).toFixed(1)}%.`,
-        });
-      } else if (concurrentRisk > 10) {
-        issues.push({
-          severity: "warning",
-          field: "maxPositions",
-          message: `Total portfolio risk of ${concurrentRisk.toFixed(1)}% across ${maxPositions} positions is elevated. Forex pairs have high correlation (EURUSD/GBPUSD move ~0.85 correlated), so this is effectively higher than it looks.`,
-          fix: "Consider capping total exposure at 6–8% maximum across all open trades.",
-        });
-      }
-      if (rrRatio < expectedRR) {
-        issues.push({
-          severity: rrRatio < 1.5 ? "critical" : "warning",
-          field: "rrRatio",
-          message: `A 1:${rrRatio} reward-to-risk ratio for ${style === "swing" ? "Swing Trading" : style} is below the viable threshold. With a 50% win rate, you need at least 1:${expectedRR} R:R to be profitable after spreads and slippage. At 1:${rrRatio}, you need a ${Math.round((1 / (1 + 1 / rrRatio)) * 100 + 5)}%+ win rate just to break even.`,
-          fix: `Raise your minimum R:R to 1:${expectedRR} for ${style} trading. This means only entering trades where your target is at least ${expectedRR}× farther than your stop.`,
-        });
-      }
-      if (style === "scalp" && (goal === "conservative" || goal === "income")) {
-        issues.push({
-          severity: "warning",
-          field: "style",
-          message: `Scalping combined with a "${goal === "conservative" ? "Capital Preservation" : "Daily Income"}" goal creates internal conflict. Scalping requires many trades, each with spread costs — making consistent income extremely difficult. Professional scalpers report <5% long-term profitability.`,
-          fix: "For income/preservation goals, Swing Trading is statistically more reliable — fewer trades, lower spread cost, and clearer trend-following opportunities.",
-        });
-      }
-      if (style === "position" && accountSize < 5000) {
-        issues.push({
-          severity: "warning",
-          field: "style",
-          message: `Position trading with $${accountSize?.toLocaleString()} creates margin pressure. Holding trades for weeks means weathering large intra-trade drawdowns that require adequate buffer capital.`,
-          fix: "Either increase capital to $5,000+ for position trading, or use Swing Trading as a middle ground — 3-7 day holds that balance opportunity with capital efficiency.",
-        });
-      }
+      // ── Section 1: Capital Adequacy ─────────────────────────────────────────
+      const capitalRatio = Math.min(accountSize / minAccount, 2);
+      const capitalScore = Math.round(Math.min(100, capitalRatio * 60 + (accountSize >= minAccount * 1.5 ? 30 : 0) + (accountSize >= minAccount ? 10 : 0)));
+      const capitalSection: Section = {
+        key: "capital",
+        name: "Capital Adequacy",
+        score: capitalScore,
+        grade: toGrade(capitalScore),
+        status: toStatus(capitalScore),
+        summary: accountSize >= minAccount
+          ? `$${accountSize.toLocaleString()} is ${accountSize >= minAccount * 2 ? "well-funded" : "adequately funded"} for ${style === "scalp" ? "Scalping" : style === "day" ? "Day Trading" : style === "swing" ? "Swing Trading" : "Position Trading"}.`
+          : `$${accountSize.toLocaleString()} is below the $${minAccount.toLocaleString()} minimum needed for ${style === "scalp" ? "Scalping" : style === "day" ? "Day Trading" : style === "swing" ? "Swing Trading" : "Position Trading"}.`,
+        improvements: accountSize >= minAccount * 2 ? [
+          "Capital is strong — consider diversifying across 2–3 uncorrelated asset classes (FX, Gold, Indices).",
+          "At this level, a monthly withdrawal plan (e.g. 20% of profits) protects gains and reduces overtrading.",
+          "Consider separating 10–15% as a 'risk reserve' that is never traded — buffer for black swan events.",
+        ] : accountSize >= minAccount ? [
+          `Add $${(minAccount * 1.5 - accountSize).toLocaleString()} more capital to reach the 1.5× funded threshold and reduce margin pressure.`,
+          "Avoid over-trading to 'grow faster' — at this level, one bad week can set you back months.",
+          `If you cannot add more capital, ${style === "scalp" ? "switch to Swing" : "switch to a lower-cost style"} to reduce per-trade spread costs.`,
+        ] : [
+          `Increase account to at least $${minAccount.toLocaleString()} before trading ${style} style — spreads and swaps will eat returns at current size.`,
+          "Consider paper trading this strategy until you have adequate capital — real-money losses with insufficient capital damage psychology.",
+          `The minimum viable account for profitability after all costs is $${Math.round(minAccount * 1.2).toLocaleString()} for this style.`,
+        ],
+      };
 
-      // ── Score ────────────────────────────────────────────────────────────────
-      const criticalCount = issues.filter(i => i.severity === "critical").length;
-      const warningCount = issues.filter(i => i.severity === "warning").length;
+      // ── Section 2: Risk Per Trade ───────────────────────────────────────────
+      const riskScore =
+        riskPercent <= 1   ? 100 :
+        riskPercent <= 1.5 ? 94 :
+        riskPercent <= 2   ? 83 :
+        riskPercent <= 2.5 ? 68 :
+        riskPercent <= 3   ? 52 :
+        riskPercent <= 4   ? 32 : 12;
+      const riskSection: Section = {
+        key: "riskPerTrade",
+        name: "Risk Per Trade",
+        score: riskScore,
+        grade: toGrade(riskScore),
+        status: toStatus(riskScore),
+        summary: riskPercent <= 2
+          ? `${riskPercent}% risk per trade aligns with institutional risk management standards (1–2% per trade).`
+          : `${riskPercent}% risk per trade exceeds the institutional standard — ${Math.ceil(100 / riskPercent)} losing trades in a row would eliminate your account.`,
+        improvements: riskPercent <= 1.5 ? [
+          "Excellent discipline. At 1–1.5% risk, you can absorb 50+ consecutive losses before account failure.",
+          "Focus on improving win rate through better entry timing rather than increasing risk size.",
+          "Consider 'pyramiding' into winning trades (adding to positions as they move in your favor) as an alternative to higher risk.",
+        ] : riskPercent <= 2 ? [
+          "Consider targeting 1–1.5% risk as you refine your system — lower risk compounding still outperforms higher risk with losses.",
+          "Use a 5-trade drawdown rule: if you lose 5 in a row, reduce risk to 0.5% until you win 3 consecutively.",
+          "Track expected value: (win rate × avg win $) − (loss rate × avg loss $). Risk sizing should be driven by this number.",
+        ] : riskPercent <= 3 ? [
+          `Reduce to 2% risk per trade immediately. At ${riskPercent}%, a normal 3-trade losing streak costs ${(riskPercent * 3).toFixed(1)}% of capital.`,
+          "Prop firm data shows 94% of funded traders who fail do so from oversizing, not from a bad strategy.",
+          "Use a position-size calculator and stick to it — emotional sizing after wins is the #1 account killer.",
+        ] : [
+          `CRITICAL: ${riskPercent}% per trade is account-threatening. Reduce to 1–2% before placing another trade.`,
+          `At ${riskPercent}% risk, a 6-trade losing streak (common in any system) destroys ${(1 - Math.pow(1 - riskPercent / 100, 6)) * 100 < 100 ? ((1 - Math.pow(1 - riskPercent / 100, 6)) * 100).toFixed(1) : "99+"}% of your capital.`,
+          "Many traders believe high risk = faster growth. In reality, it just means faster failure — the math is unforgiving.",
+        ],
+      };
+
+      // ── Section 3: Portfolio Exposure ───────────────────────────────────────
+      const exposureScore =
+        concurrentRisk <= 4  ? 100 :
+        concurrentRisk <= 6  ? 93 :
+        concurrentRisk <= 8  ? 82 :
+        concurrentRisk <= 10 ? 68 :
+        concurrentRisk <= 15 ? 42 : 15;
+      const exposureSection: Section = {
+        key: "portfolioExposure",
+        name: "Portfolio Exposure",
+        score: exposureScore,
+        grade: toGrade(exposureScore),
+        status: toStatus(exposureScore),
+        summary: concurrentRisk <= 8
+          ? `Max concurrent exposure of ${concurrentRisk.toFixed(1)}% is within acceptable bounds for diversified risk.`
+          : `Max concurrent exposure of ${concurrentRisk.toFixed(1)}% across ${maxPositions} positions is dangerously high — correlated market moves can trigger all stops simultaneously.`,
+        improvements: concurrentRisk <= 6 ? [
+          "Portfolio exposure is well-controlled. Add correlation checks before opening new positions (EURUSD and GBPUSD are 85% correlated — don't count as separate risks).",
+          "Consider a 'heat map' approach: track open risk as a % of account daily and log it — pattern recognition reveals overtrading cycles.",
+          "The 2% daily loss rule (close all trades if down 2% on the day) is used by all major prop firms — adopt it.",
+        ] : concurrentRisk <= 10 ? [
+          `Your ${maxPositions} max positions at ${riskPercent}% each = ${concurrentRisk}% total risk. Aim for under 8% maximum portfolio heat.`,
+          "FX pairs are highly correlated during news events — a USD data release can hit EURUSD, GBPUSD, AUDUSD, and XAUUSD simultaneously.",
+          `Consider reducing to ${Math.max(1, Math.floor(8 / riskPercent))} max positions at your current ${riskPercent}% risk level to stay under the 8% threshold.`,
+        ] : [
+          `Reduce max positions to ${Math.max(1, Math.floor(8 / riskPercent))} OR reduce risk per trade to ${(8 / maxPositions).toFixed(1)}% to bring total exposure under 8%.`,
+          "Never have more than 3 correlated positions open at once (e.g., EURUSD + GBPUSD + AUDUSD are all USD-risk — treat as one position).",
+          "Consider a hard stop: if you reach 10% total drawdown on the day, stop trading for 24 hours. This rule saves accounts.",
+        ],
+      };
+
+      // ── Section 4: Reward:Risk Ratio ────────────────────────────────────────
+      const rrScore =
+        rrRatio >= expectedRR * 1.3 ? 100 :
+        rrRatio >= expectedRR       ? 88 :
+        rrRatio >= expectedRR * 0.8 ? 68 :
+        rrRatio >= 1.5              ? 48 :
+        rrRatio >= 1.2              ? 28 : 10;
+      const breakEvenWinRate = Math.round((1 / (1 + rrRatio)) * 100);
+      const rrSection: Section = {
+        key: "rewardRisk",
+        name: "Reward:Risk Ratio",
+        score: rrScore,
+        grade: toGrade(rrScore),
+        status: toStatus(rrScore),
+        summary: rrRatio >= expectedRR
+          ? `1:${rrRatio} R:R exceeds the ${style} minimum (1:${expectedRR}). You need a ${breakEvenWinRate}% win rate to break even — very achievable.`
+          : `1:${rrRatio} R:R is below the ${style} minimum of 1:${expectedRR}. You need a ${breakEvenWinRate}%+ win rate to break even — statistically difficult to sustain.`,
+        improvements: rrRatio >= expectedRR ? [
+          `Solid R:R discipline. At 1:${rrRatio}, a 45% win rate is still profitable — gives you room to be selective.`,
+          "Never move your take profit closer — only move your stop to break-even once price moves 50% of the way to TP.",
+          `Consider scaling out: take 50% profit at 1:${Math.max(1.5, rrRatio * 0.6).toFixed(1)} and trail the rest — reduces risk of giving back gains while capturing runners.`,
+        ] : rrRatio >= 1.5 ? [
+          `Raise minimum R:R to 1:${expectedRR} for ${style} trading. This is the institutional standard for this style.`,
+          "If you can't find setups with 1:${expectedRR} R:R, it means entry timing is off — wait for price to be closer to the key level.",
+          "A 1:2 R:R means you can be wrong 66% of the time and still break even — below this, even a 60% win rate loses money to spreads.",
+        ] : [
+          `1:${rrRatio} R:R requires a ${breakEvenWinRate}%+ win rate to be profitable — almost no trader achieves this consistently after costs.`,
+          `Immediately raise your TP target so the distance is at least 1.5× your SL distance. This is non-negotiable for profitability.`,
+          "If your TP keeps getting hit then reversing, you're placing TPs at obvious levels — aim just below key resistance (for longs) instead of at it.",
+        ],
+      };
+
+      // ── Section 5: Style & Goal Alignment ──────────────────────────────────
+      const IDEAL_COMBOS: Record<string, string[]> = {
+        scalp: ["aggressive"],
+        day: ["income", "aggressive"],
+        swing: ["balanced", "aggressive", "conservative"],
+        position: ["balanced", "conservative", "aggressive"],
+      };
+      const isIdealCombo = (IDEAL_COMBOS[style] || []).includes(goal);
+      const hasStyleMismatch = style === "scalp" && (goal === "conservative" || goal === "income")
+        || style === "position" && accountSize < 5000;
+      const alignmentScore = isIdealCombo && !hasStyleMismatch ? 92 : hasStyleMismatch ? 38 : 65;
+      const alignmentSection: Section = {
+        key: "alignment",
+        name: "Style & Goal Alignment",
+        score: alignmentScore,
+        grade: toGrade(alignmentScore),
+        status: toStatus(alignmentScore),
+        summary: isIdealCombo && !hasStyleMismatch
+          ? `${style === "scalp" ? "Scalping" : style === "day" ? "Day Trading" : style === "swing" ? "Swing Trading" : "Position Trading"} with a ${goal} goal is a well-aligned combination used by professional traders.`
+          : `${style === "scalp" ? "Scalping" : style === "day" ? "Day Trading" : style === "swing" ? "Swing Trading" : "Position Trading"} and ${goal} goals create internal conflict — the mechanics of this style work against the stated objective.`,
+        improvements: isIdealCombo && !hasStyleMismatch ? [
+          "Great alignment. Ensure your AI trading instructions explicitly mention session timing (London/NY) appropriate for your style.",
+          `For ${goal} goal with ${style} style: track not just P&L but also trade frequency — overtrading is the silent killer for this combination.`,
+          `Set monthly review checkpoints: compare actual performance vs. your ${goal} goal target. Adjust style if needed.`,
+        ] : hasStyleMismatch ? [
+          style === "scalp"
+            ? `Scalping conflicts with ${goal} because spread costs erode income over many trades — switch to Swing Trading for this goal.`
+            : `Position trading requires $5,000+ capital to weather multi-week drawdowns without margin calls. Fund up or switch to Swing.`,
+          "The best style-goal combinations: Scalp/Aggressive, Day/Income, Swing/Balanced or Conservative, Position/Aggressive.",
+          "A goal mismatch means even a profitable strategy will feel wrong — leading to premature exits and emotional trading.",
+        ] : [
+          `${style} trading is compatible with ${goal} goal but not ideal. Consider switching goal to '${IDEAL_COMBOS[style]?.[0] || "balanced"}' for better alignment.`,
+          "Misaligned goals cause psychological conflict — you'll second-guess entries that don't match your mental picture of success.",
+          "Set concrete quarterly targets aligned to your goal: e.g. 'conservative' = max 5% drawdown, min 8% annual return.",
+        ],
+      };
+
+      // ── Section 6: Trading Instructions Quality ─────────────────────────────
+      const descLen = (description || "").trim().length;
+      const hasSpecificPairs = /EURUSD|GBPUSD|XAUUSD|USDJPY|AUDUSD|USDCAD/i.test(description || "");
+      const hasSessionInfo = /london|new york|tokyo|asian|session|UTC|GMT|AM|PM/i.test(description || "");
+      const hasNewsRule = /news|NFP|FOMC|CPI|GDP|central bank|avoid|economic/i.test(description || "");
+      const hasEntryRule = /breakout|pullback|OTE|ICT|SMC|support|resistance|momentum|order block|FVG/i.test(description || "");
+      const instrScore = Math.min(100, Math.max(5,
+        (descLen > 20 ? 25 : descLen > 5 ? 10 : 0) +
+        (hasSpecificPairs ? 20 : 0) +
+        (hasSessionInfo ? 20 : 0) +
+        (hasNewsRule ? 20 : 0) +
+        (hasEntryRule ? 20 : 0) - (descLen === 0 ? 5 : 0)
+      ));
+      const instrSection: Section = {
+        key: "instructions",
+        name: "AI Trading Instructions",
+        score: instrScore,
+        grade: toGrade(instrScore),
+        status: toStatus(instrScore),
+        summary: instrScore >= 80
+          ? "Your AI instructions are detailed and specific — the AI engine has clear guidance on pairs, sessions, news rules, and entry logic."
+          : instrScore >= 50
+          ? "Instructions provide some guidance but lack key specifics — the AI may generate suboptimal signals without clearer direction."
+          : descLen === 0
+          ? "No AI instructions provided — the AI engine is operating without a strategy framework, generating generic signals."
+          : "Instructions are too vague — specificity is what separates AI signal quality from generic outputs.",
+        improvements: instrScore >= 80 ? [
+          "Excellent instructions. Consider adding a drawdown rule: 'Pause AI signals if daily loss exceeds 2%.'",
+          "Add a session filter: specify exact UTC hours when signals are valid (e.g. 'only take signals 07:00–17:00 UTC').",
+          "Consider adding an HTF bias rule: 'Only take longs if Daily chart is bullish, only shorts if Daily is bearish.'",
+        ] : [
+          !hasSpecificPairs ? "Add specific currency pairs: e.g. 'Focus on EURUSD and XAUUSD only.'" : "Good: specific pairs included.",
+          !hasSessionInfo ? "Add session filters: e.g. 'Only trade during London session (07:00–13:00 UTC).'" : "Good: session info included.",
+          !hasNewsRule ? "Add news avoidance: e.g. 'Avoid trades 30 minutes before high-impact news events.'" : "Good: news rules included.",
+          !hasEntryRule ? "Add entry logic: e.g. 'Look for OTE pullbacks on 4H chart after a BOS on Daily.'" : "Good: entry rules included.",
+        ].filter((s, i, arr) => !s.startsWith("Good") || arr.filter(x => !x.startsWith("Good")).length === 0).slice(0, 3),
+      };
+
+      // ── Aggregate ────────────────────────────────────────────────────────────
+      const sections: Section[] = [capitalSection, riskSection, exposureSection, rrSection, alignmentSection, instrSection];
+      const weights = [0.20, 0.25, 0.20, 0.20, 0.10, 0.05];
+      const overallScore = Math.round(sections.reduce((sum, s, i) => sum + s.score * weights[i], 0));
+      const overallGrade = toGrade(overallScore);
+
+      // ── Legacy issues list (for compatibility) ────────────────────────────────
+      type Issue = { severity: "critical" | "warning" | "info"; field: string; message: string; fix: string };
+      const issues: Issue[] = sections
+        .filter(s => s.status === "critical" || s.status === "poor")
+        .map(s => ({
+          severity: s.status === "critical" ? "critical" as const : "warning" as const,
+          field: s.key,
+          message: s.summary,
+          fix: s.improvements[0] || "",
+        }));
+
+      const criticalCount = sections.filter(s => s.status === "critical").length;
+      const poorCount = sections.filter(s => s.status === "poor").length;
       const verdict: "strong" | "adequate" | "risky" | "flawed" =
         criticalCount >= 2 ? "flawed" :
         criticalCount === 1 ? "risky" :
-        warningCount >= 2 ? "adequate" : "strong";
+        poorCount >= 2 ? "adequate" : "strong";
 
       // ── Best-practice alternative suggestions ────────────────────────────────
       type Alternative = {
@@ -434,7 +599,7 @@ Respond ONLY with this JSON:
         }
       }
 
-      res.json({ verdict, issues, alternatives, aiAnalysis, analyzedAt: Date.now() });
+      res.json({ verdict, overallScore, overallGrade, sections, issues, alternatives, aiAnalysis, analyzedAt: Date.now() });
     } catch (err: any) {
       res.status(500).json({ message: err.message });
     }
