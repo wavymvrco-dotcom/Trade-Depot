@@ -23,6 +23,7 @@ const Learn         = lazy(() => import("@/pages/Learn"));
 const Journal       = lazy(() => import("@/pages/Journal"));
 const Marketplace   = lazy(() => import("@/pages/Marketplace"));
 const PublicProfile = lazy(() => import("@/pages/PublicProfile"));
+const AppHealth     = lazy(() => import("@/pages/AppHealth"));
 
 const Loader = () => (
   <div className="w-full h-screen bg-background flex items-center justify-center">
@@ -88,6 +89,7 @@ function Router() {
       <Route path="/settings"><Suspense fallback={<Loader />}><Settings /></Suspense></Route>
       <Route path="/marketplace"><Suspense fallback={<Loader />}><Marketplace /></Suspense></Route>
       <Route path="/profile/:username"><Suspense fallback={<Loader />}><PublicProfile /></Suspense></Route>
+      <Route path="/health"><Suspense fallback={<Loader />}><AppHealth /></Suspense></Route>
       <Route component={NotFound} />
     </Switch>
   );
