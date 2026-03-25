@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { Link } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
-import { LineChart, Eye, EyeOff, Bot } from "lucide-react";
+import { LineChart, Eye, EyeOff, Bot, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,6 +19,7 @@ function isStandalone() {
 export default function Auth() {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -43,14 +45,9 @@ export default function Auth() {
     try {
       if (mode === "login") {
         await login(username.trim(), password);
-        // No install prompt on login — they've seen it
       } else {
-        await register(username.trim(), password);
-        // Show install prompt after creating an account (if not already installed)
-        if (shouldOfferInstall) {
-          setShowInstall(true);
-        }
-        // App.tsx router will handle redirect to /onboarding automatically
+        await register(username.trim(), password, email.trim() || undefined);
+        if (shouldOfferInstall) setShowInstall(true);
       }
     } catch (err: any) {
       const msg = err.message || "Something went wrong";
@@ -109,7 +106,7 @@ export default function Auth() {
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.15 }}
                 onSubmit={handleSubmit}
-                className="space-y-5"
+                className="space-y-4"
               >
                 <div className="space-y-1.5">
                   <Label className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">Username</Label>
@@ -124,8 +121,37 @@ export default function Auth() {
                   />
                 </div>
 
+                {mode === "register" && (
+                  <div className="space-y-1.5">
+                    <Label className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">
+                      Email <span className="text-muted-foreground/50 normal-case">(optional — for password reset)</span>
+                    </Label>
+                    <div className="relative">
+                      <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/50" />
+                      <Input
+                        data-testid="input-email"
+                        type="email"
+                        placeholder="you@example.com"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        className="h-11 pl-9 bg-background/60 border-border/70 focus-visible:border-primary"
+                        autoComplete="email"
+                      />
+                    </div>
+                  </div>
+                )}
+
                 <div className="space-y-1.5">
-                  <Label className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">Password</Label>
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">Password</Label>
+                    {mode === "login" && (
+                      <Link href="/forgot-password">
+                        <span className="text-[11px] text-primary hover:text-primary/80 transition-colors cursor-pointer">
+                          Forgot password?
+                        </span>
+                      </Link>
+                    )}
+                  </div>
                   <div className="relative">
                     <Input
                       data-testid="input-password"
@@ -162,31 +188,35 @@ export default function Auth() {
               </motion.form>
             </AnimatePresence>
 
-            <div className="mt-6 pt-5 border-t border-border/50">
+            <div className="mt-5 pt-5 border-t border-border/50">
               <div className="flex items-start gap-3 p-3 rounded-lg bg-primary/5 border border-primary/15">
                 <Bot className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                 <p className="text-[11px] text-muted-foreground leading-relaxed">
                   {mode === "login"
                     ? "Sign in to access your trading terminal, positions, AI signals, and strategy profiles."
-                    : "New accounts include a full trading terminal, AI signals, analytics, economic calendar, and price alerts."}
+                    : "Free during beta — full access to all features. No credit card required."}
                 </p>
               </div>
             </div>
           </div>
         </div>
 
-        <p className="text-center text-[11px] text-muted-foreground mt-6">
-          All data is stored securely and never shared with third parties.
-        </p>
+        <div className="mt-5 text-center space-y-2">
+          <p className="text-[11px] text-muted-foreground">
+            By continuing you agree to our{" "}
+            <Link href="/terms"><span className="text-primary hover:underline cursor-pointer">Terms of Service</span></Link>
+            {" "}and{" "}
+            <Link href="/privacy"><span className="text-primary hover:underline cursor-pointer">Privacy Policy</span></Link>
+          </p>
+          <Link href="/landing">
+            <span className="text-[11px] text-muted-foreground/50 hover:text-muted-foreground transition-colors cursor-pointer">← Back to home</span>
+          </Link>
+        </div>
       </motion.div>
 
-      {/* Install prompt — shown after registration */}
       <AnimatePresence>
         {showInstall && (
-          <InstallPrompt
-            mode="modal"
-            onDismiss={() => setShowInstall(false)}
-          />
+          <InstallPrompt mode="modal" onDismiss={() => setShowInstall(false)} />
         )}
       </AnimatePresence>
     </div>

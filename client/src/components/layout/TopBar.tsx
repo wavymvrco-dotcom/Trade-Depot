@@ -127,6 +127,14 @@ export function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
 
       {/* Right controls */}
       <div className="flex items-center gap-2 ml-auto shrink-0">
+        {/* Demo Mode badge */}
+        {!settings?.brokerConnected && (
+          <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-yellow-500/10 border border-yellow-500/30 text-yellow-400 text-[10px] font-bold" title="No broker connected — running on paper money">
+            <span className="w-1.5 h-1.5 rounded-full bg-yellow-400" />
+            DEMO
+          </div>
+        )}
+
         {/* Auto-trade indicator */}
         {autoTradeOn && (
           <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-500/10 border border-green-500/30 text-green-400 text-[10px] font-bold">
@@ -137,8 +145,8 @@ export function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
 
         {/* Live indicator */}
         <div className="items-center gap-1.5 hidden sm:flex">
-          <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-          <span className="text-xs text-muted-foreground">Live</span>
+          <div className={`w-2 h-2 rounded-full animate-pulse ${settings?.brokerConnected ? "bg-green-500" : "bg-yellow-500"}`} />
+          <span className="text-xs text-muted-foreground">{settings?.brokerConnected ? "Live" : "Demo"}</span>
         </div>
 
         {/* Dark / Light toggle */}

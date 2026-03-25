@@ -24,6 +24,24 @@ import { useToast } from "@/hooks/use-toast";
 import { AppTour, useTourReset } from "@/components/AppTour";
 import { Map } from "lucide-react";
 
+function EmailVerificationBanner() {
+  const { user } = useAuth();
+  const [dismissed, setDismissed] = useState(false);
+  const u = user as any;
+  if (dismissed || !u?.email || u?.emailVerified) return null;
+  return (
+    <div className="flex items-center gap-3 px-4 py-2.5 bg-amber-500/10 border-b border-amber-500/20 text-xs shrink-0">
+      <div className="w-4 h-4 rounded-full bg-amber-500/20 flex items-center justify-center shrink-0">
+        <span className="text-amber-400 text-[9px] font-bold">!</span>
+      </div>
+      <span className="text-amber-300/80 flex-1">
+        Check your inbox — we sent a verification link to <span className="font-semibold text-amber-300">{u.email}</span>
+      </span>
+      <button onClick={() => setDismissed(true)} className="text-amber-400/50 hover:text-amber-400 transition-colors text-base leading-none">×</button>
+    </div>
+  );
+}
+
 function isStandalone() {
   return (
     window.matchMedia("(display-mode: standalone)").matches ||
@@ -382,6 +400,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         </motion.aside>
 
         <main className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
+          <EmailVerificationBanner />
           {children}
         </main>
       </div>

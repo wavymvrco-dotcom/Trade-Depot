@@ -61,11 +61,39 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
 
   app.post("/api/auth/register", async (req: Request, res: Response) => {
     try {
-      const data = insertUserSchema.parse(req.body);
+      const { username, password, email } = req.body;
+      const data = insertUserSchema.parse({ username, password });
       const existing = await storage.getUserByUsername(data.username.trim());
       if (existing) return res.status(409).json({ message: "Username already taken" });
       const hashed = await bcrypt.hash(data.password, BCRYPT_ROUNDS);
       const user = await storage.createUser({ ...data, username: data.username.trim(), password: hashed });
+      // Optional email: store it and send verification
+      if (email && email.trim()) {
+        const cleanEmail = email.trim().toLowerCase();
+        const verifyToken = require("crypto").randomBytes(32).toString("hex");
+        await storage.updateUserEmail(user.id, cleanEmail);
+        await storage.setEmailVerificationToken(user.id, verifyToken);
+        const settings = await storage.getUserSettings(user.id);
+        const appUrl = process.env.REPLIT_DEV_DOMAIN
+          ? `https://${process.env.REPLIT_DEV_DOMAIN}`
+          : process.env.APP_URL || "http://localhost:5000";
+        const verifyUrl = `${appUrl}/verify-email?token=${verifyToken}`;
+        const html = `
+<!DOCTYPE html><html><body style="margin:0;padding:0;background:#0a0a0f;font-family:Inter,sans-serif;color:#e2e8f0">
+<div style="max-width:480px;margin:32px auto;background:#111827;border:1px solid #1e293b;border-radius:12px;overflow:hidden">
+  <div style="padding:28px 32px;border-bottom:1px solid #1e293b">
+    <div style="font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">TradeAI Terminal</div>
+    <div style="font-size:20px;font-weight:700;color:#f1f5f9">Verify your email</div>
+  </div>
+  <div style="padding:28px 32px">
+    <p style="margin:0 0 20px;color:#94a3b8;line-height:1.6">Welcome, ${user.username}! Click the button below to verify your email address and unlock email notifications for trade alerts.</p>
+    <a href="${verifyUrl}" style="display:inline-block;background:#00d4ff;color:#000;font-weight:700;font-size:14px;padding:12px 28px;border-radius:8px;text-decoration:none;">Verify Email</a>
+  </div>
+</div></body></html>`;
+        await sendEmail(settings as any, cleanEmail, "TradeAI Terminal: Verify your email", html).catch(() => {});
+      }
+      // Create default free subscription
+      await storage.upsertSubscription({ userId: user.id, plan: "free", status: "active" });
       (req.session as any).userId = user.id;
       res.json({ id: user.id, username: user.username });
     } catch (e: any) {
@@ -77,11 +105,100 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     req.session.destroy(() => res.json({ ok: true }));
   });
 
+  // ── Forgot Password ────────────────────────────────────────────────────────
+  app.post("/api/auth/forgot-password", async (req: Request, res: Response) => {
+    try {
+      const { email } = req.body;
+      if (!email) return res.status(400).json({ message: "Email required" });
+      // Always return success to prevent email enumeration
+      const user = await storage.getUserByEmail(email.trim().toLowerCase());
+      if (user) {
+        const token = require("crypto").randomBytes(32).toString("hex");
+        const expires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+        await storage.setPasswordResetToken(user.id, token, expires);
+        const settings = await storage.getUserSettings(user.id);
+        const appUrl = process.env.REPLIT_DEV_DOMAIN
+          ? `https://${process.env.REPLIT_DEV_DOMAIN}`
+          : process.env.APP_URL || "http://localhost:5000";
+        const resetUrl = `${appUrl}/reset-password?token=${token}`;
+        const html = `
+<!DOCTYPE html><html><body style="margin:0;padding:0;background:#0a0a0f;font-family:Inter,sans-serif;color:#e2e8f0">
+<div style="max-width:480px;margin:32px auto;background:#111827;border:1px solid #1e293b;border-radius:12px;overflow:hidden">
+  <div style="padding:28px 32px;border-bottom:1px solid #1e293b">
+    <div style="font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">TradeAI Terminal</div>
+    <div style="font-size:20px;font-weight:700;color:#f1f5f9">Reset your password</div>
+  </div>
+  <div style="padding:28px 32px">
+    <p style="margin:0 0 20px;color:#94a3b8;line-height:1.6">Hi ${user.username}, we received a request to reset your TradeAI Terminal password. Click the button below to set a new password. This link expires in 1 hour.</p>
+    <a href="${resetUrl}" style="display:inline-block;background:#00d4ff;color:#000;font-weight:700;font-size:14px;padding:12px 28px;border-radius:8px;text-decoration:none;">Reset Password</a>
+    <p style="margin:20px 0 0;font-size:11px;color:#475569;">If you didn't request a password reset, you can safely ignore this email. Your account remains secure.</p>
+  </div>
+</div></body></html>`;
+        await sendEmail(settings as any, email.trim(), "TradeAI Terminal: Password Reset", html);
+      }
+      res.json({ ok: true });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  // ── Reset Password ─────────────────────────────────────────────────────────
+  app.post("/api/auth/reset-password", async (req: Request, res: Response) => {
+    try {
+      const { token, password } = req.body;
+      if (!token || !password) return res.status(400).json({ message: "Token and password required" });
+      if (password.length < 8) return res.status(400).json({ message: "Password must be at least 8 characters" });
+      const user = await storage.getUserByPasswordResetToken(token);
+      if (!user || !user.passwordResetExpires || user.passwordResetExpires < new Date()) {
+        return res.status(400).json({ message: "Reset link is invalid or has expired" });
+      }
+      const hashed = await bcrypt.hash(password, BCRYPT_ROUNDS);
+      await storage.updateUserPassword(user.id, hashed);
+      await storage.clearPasswordResetToken(user.id);
+      res.json({ ok: true });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  // ── Verify Email ───────────────────────────────────────────────────────────
+  app.post("/api/auth/verify-email", async (req: Request, res: Response) => {
+    try {
+      const { token } = req.body;
+      if (!token) return res.status(400).json({ message: "Token required" });
+      const user = await storage.getUserByVerificationToken(token);
+      if (!user) return res.status(400).json({ message: "Invalid or expired verification link" });
+      await storage.markEmailVerified(user.id);
+      res.json({ ok: true });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
   app.get("/api/auth/me", async (req: Request, res: Response) => {
     const userId = (req.session as any)?.userId || DEMO_USER_ID;
     const user = await storage.getUser(userId);
     if (!user) return res.json({ id: DEMO_USER_ID, username: "demo", isAdmin: false, isBanned: false });
-    res.json({ id: user.id, username: user.username, isAdmin: (user as any).isAdmin ?? false, isBanned: (user as any).isBanned ?? false });
+    res.json({
+      id: user.id,
+      username: user.username,
+      email: user.email,
+      emailVerified: user.emailVerified ?? false,
+      isAdmin: (user as any).isAdmin ?? false,
+      isBanned: (user as any).isBanned ?? false,
+    });
+  });
+
+  // ── Billing / Subscription ─────────────────────────────────────────────────
+  app.get("/api/billing/subscription", async (req: Request, res: Response) => {
+    try {
+      const userId = (req.session as any)?.userId;
+      if (!userId) return res.status(401).json({ message: "Not authenticated" });
+      const sub = await storage.getSubscription(userId);
+      res.json(sub || { userId, plan: "free", status: "active" });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
   });
 
   // ─── Admin middleware ────────────────────────────────────────────────────────

@@ -4,6 +4,8 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 interface User {
   id: string;
   username: string;
+  email?: string;
+  emailVerified?: boolean;
   isAdmin: boolean;
   isBanned: boolean;
 }
@@ -12,7 +14,7 @@ interface AuthContextType {
   user: User | null;
   loading: boolean;
   login: (username: string, password: string) => Promise<void>;
-  register: (username: string, password: string) => Promise<void>;
+  register: (username: string, password: string, email?: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -39,8 +41,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryClient.clear();
   };
 
-  const register = async (username: string, password: string) => {
-    const res = await apiRequest("POST", "/api/auth/register", { username, password });
+  const register = async (username: string, password: string, email?: string) => {
+    const res = await apiRequest("POST", "/api/auth/register", { username, password, email });
     const data = await res.json();
     setUser(data);
     queryClient.clear();

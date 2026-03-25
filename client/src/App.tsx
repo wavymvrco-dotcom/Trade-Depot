@@ -8,6 +8,13 @@ import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import NotFound from "@/pages/not-found";
 import Auth from "@/pages/Auth";
+import Landing from "@/pages/Landing";
+import Terms from "@/pages/Terms";
+import Privacy from "@/pages/Privacy";
+import ForgotPassword from "@/pages/ForgotPassword";
+import ResetPassword from "@/pages/ResetPassword";
+import VerifyEmail from "@/pages/VerifyEmail";
+const Pricing = lazy(() => import("@/pages/Pricing"));
 
 const Dashboard     = lazy(() => import("@/pages/Dashboard"));
 const Onboarding    = lazy(() => import("@/pages/Onboarding"));
@@ -32,47 +39,50 @@ const Loader = () => (
   </div>
 );
 
+function PublicRoutes() {
+  const [location] = useLocation();
+  if (location === "/landing" || location === "/") return null; // handled by Router
+  if (location === "/terms") return <Terms />;
+  if (location === "/privacy") return <Privacy />;
+  if (location === "/forgot-password") return <ForgotPassword />;
+  if (location.startsWith("/reset-password")) return <ResetPassword />;
+  if (location.startsWith("/verify-email")) return <VerifyEmail />;
+  if (location === "/auth") return <Auth />;
+  return null;
+}
+
 function Router() {
   const [location, setLocation] = useLocation();
   const { user, loading } = useAuth();
   const [onboardingChecked, setOnboardingChecked] = useState(false);
   const [onboardingDone, setOnboardingDone] = useState(false);
 
+  // Always-public paths (never require auth)
+  const alwaysPublic = ["/landing", "/terms", "/privacy", "/forgot-password", "/reset-password", "/verify-email", "/auth"];
+  const isPublic = alwaysPublic.some(p => location === p || location.startsWith(p + "?") || location.startsWith(p + "/"));
+
+  if (isPublic) return <PublicRoutes />;
+
   useEffect(() => {
     if (loading || !user) { setOnboardingChecked(false); return; }
-    // Fast-path: if localStorage already says done, trust it immediately
-    // and confirm with server in background
     const localDone = localStorage.getItem("tradeai_onboarded") === "true";
-    if (localDone) {
-      setOnboardingDone(true);
-      setOnboardingChecked(true);
-      return;
-    }
+    if (localDone) { setOnboardingDone(true); setOnboardingChecked(true); return; }
     fetch("/api/settings/onboarding-status", { credentials: "include" })
       .then(r => r.json())
-      .then(d => {
-        setOnboardingDone(d.completed === true);
-        setOnboardingChecked(true);
-      })
-      .catch(() => {
-        setOnboardingDone(false);
-        setOnboardingChecked(true);
-      });
+      .then(d => { setOnboardingDone(d.completed === true); setOnboardingChecked(true); })
+      .catch(() => { setOnboardingDone(false); setOnboardingChecked(true); });
   }, [user, loading]);
 
   useEffect(() => {
     if (loading || !user || !onboardingChecked) return;
-    if (!onboardingDone && location !== "/onboarding") {
-      setLocation("/onboarding");
-    } else if (onboardingDone && location === "/onboarding") {
-      setLocation("/");
-    } else if (location === "/auth") {
-      setLocation(onboardingDone ? "/" : "/onboarding");
-    }
+    if (!onboardingDone && location !== "/onboarding") setLocation("/onboarding");
+    else if (onboardingDone && location === "/onboarding") setLocation("/");
   }, [user, loading, onboardingChecked, onboardingDone, location]);
 
   if (loading || (user && !onboardingChecked)) return <Loader />;
-  if (!user) return <Auth />;
+
+  // Unauthenticated users get the landing page at root or any app route
+  if (!user) return <Landing />;
 
   return (
     <Switch>
@@ -92,6 +102,7 @@ function Router() {
       <Route path="/profile/:username"><Suspense fallback={<Loader />}><PublicProfile /></Suspense></Route>
       <Route path="/health"><Suspense fallback={<Loader />}><AppHealth /></Suspense></Route>
       <Route path="/admin"><Suspense fallback={<Loader />}><Admin /></Suspense></Route>
+      <Route path="/pricing"><Suspense fallback={<Loader />}><Pricing /></Suspense></Route>
       <Route component={NotFound} />
     </Switch>
   );

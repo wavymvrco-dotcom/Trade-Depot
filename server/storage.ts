@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { users, strategies, positions, aiSignals, userSettings, priceAlerts, notifications, watchlist, tradeJournal, strategyMarketplace, marketplaceVotes, pushSubscriptions } from "@shared/schema";
+import { users, strategies, positions, aiSignals, userSettings, priceAlerts, notifications, watchlist, tradeJournal, strategyMarketplace, marketplaceVotes, pushSubscriptions, subscriptions } from "@shared/schema";
 import type {
   User, InsertUser,
   Strategy, InsertStrategy,
@@ -11,18 +11,29 @@ import type {
   WatchlistItem, InsertWatchlistItem,
   TradeJournal, InsertTradeJournal,
   InsertMarketplace, MarketplaceStrategy,
+  Subscription, InsertSubscription,
 } from "@shared/schema";
 import { eq, desc, and, asc, sql, lt, gt } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
+  getUserByPasswordResetToken(token: string): Promise<User | undefined>;
+  getUserByVerificationToken(token: string): Promise<User | undefined>;
   getAllUsers(): Promise<User[]>;
   createUser(user: InsertUser): Promise<User>;
   updateUserPassword(id: string, hashed: string): Promise<void>;
+  updateUserEmail(id: string, email: string): Promise<void>;
+  setEmailVerificationToken(id: string, token: string): Promise<void>;
+  markEmailVerified(id: string): Promise<void>;
+  setPasswordResetToken(id: string, token: string, expires: Date): Promise<void>;
+  clearPasswordResetToken(id: string): Promise<void>;
   setUserAdmin(id: string, isAdmin: boolean): Promise<void>;
   setUserBanned(id: string, isBanned: boolean, banReason?: string): Promise<void>;
   deleteUser(id: string): Promise<void>;
+  getSubscription(userId: string): Promise<Subscription | undefined>;
+  upsertSubscription(sub: InsertSubscription): Promise<Subscription>;
   getAllPositionsAdmin(): Promise<Position[]>;
   getAllSignalsAdmin(limit?: number): Promise<AiSignal[]>;
   getPlatformStats(): Promise<{ totalUsers: number; totalTrades: number; totalSignals: number; totalJournalEntries: number; totalAlerts: number; totalMarketplaceListings: number }>;
@@ -100,8 +111,45 @@ export class DatabaseStorage implements IStorage {
     const [user] = await db.insert(users).values(insertUser).returning();
     return user;
   }
+  async getUserByEmail(email: string) {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user;
+  }
+  async getUserByPasswordResetToken(token: string) {
+    const [user] = await db.select().from(users).where(eq(users.passwordResetToken, token));
+    return user;
+  }
+  async getUserByVerificationToken(token: string) {
+    const [user] = await db.select().from(users).where(eq(users.emailVerificationToken, token));
+    return user;
+  }
   async updateUserPassword(id: string, hashed: string) {
     await db.update(users).set({ password: hashed }).where(eq(users.id, id));
+  }
+  async updateUserEmail(id: string, email: string) {
+    await db.update(users).set({ email }).where(eq(users.id, id));
+  }
+  async setEmailVerificationToken(id: string, token: string) {
+    await db.update(users).set({ emailVerificationToken: token, emailVerified: false }).where(eq(users.id, id));
+  }
+  async markEmailVerified(id: string) {
+    await db.update(users).set({ emailVerified: true, emailVerificationToken: null }).where(eq(users.id, id));
+  }
+  async setPasswordResetToken(id: string, token: string, expires: Date) {
+    await db.update(users).set({ passwordResetToken: token, passwordResetExpires: expires }).where(eq(users.id, id));
+  }
+  async clearPasswordResetToken(id: string) {
+    await db.update(users).set({ passwordResetToken: null, passwordResetExpires: null }).where(eq(users.id, id));
+  }
+  async getSubscription(userId: string) {
+    const [sub] = await db.select().from(subscriptions).where(eq(subscriptions.userId, userId));
+    return sub;
+  }
+  async upsertSubscription(sub: InsertSubscription) {
+    const [result] = await db.insert(subscriptions).values(sub)
+      .onConflictDoUpdate({ target: subscriptions.userId, set: { ...sub, updatedAt: new Date() } })
+      .returning();
+    return result;
   }
 
   async getStrategiesByUser(userId: string) {
