@@ -21,6 +21,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatDistanceToNow } from "date-fns";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
+import { AppTour, useTourReset } from "@/components/AppTour";
+import { Map } from "lucide-react";
 
 function isStandalone() {
   return (
@@ -135,6 +137,7 @@ function UserMenuPopover() {
   const [open, setOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshed, setRefreshed] = useState(false);
+  const resetTour = useTourReset();
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -224,6 +227,15 @@ function UserMenuPopover() {
               Settings
             </button>
           </Link>
+
+          <button
+            onClick={() => { setOpen(false); resetTour(); }}
+            data-testid="usermenu-tour"
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+          >
+            <Map className="w-4 h-4 shrink-0" />
+            Replay App Tour
+          </button>
         </div>
 
         <div className="border-t border-border/60 p-1.5">
@@ -363,6 +375,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       </div>
 
       <KeyboardShortcuts open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      <AppTour />
     </div>
   );
 }

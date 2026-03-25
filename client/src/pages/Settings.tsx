@@ -7,7 +7,9 @@ import {
   AlertCircle, Bot, LineChart, User, RefreshCw, Radio, BarChart2,
   Mail, Send, Link2, Copy, Smartphone, History, Sparkles, Zap,
   Star, TrendingUp, BookOpen, Activity, Crown, ChevronDown, ChevronUp,
+  Map,
 } from "lucide-react";
+import { useTourReset } from "@/components/AppTour";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -267,6 +269,7 @@ export default function Settings() {
   // Refresh account
   const [refreshing, setRefreshing] = useState(false);
   const [refreshed, setRefreshed] = useState(false);
+  const resetTour = useTourReset();
   const refreshAccount = async () => {
     setRefreshing(true); setRefreshed(false);
     await queryClient.invalidateQueries();
@@ -1112,6 +1115,9 @@ export default function Settings() {
                   <Shield className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />
                   <span>All credentials are encrypted server-side, stored only on your account, and never shared with third parties.</span>
                 </div>
+                <Button variant="outline" className="w-full gap-2 text-muted-foreground" onClick={resetTour} data-testid="button-replay-tour">
+                  <Map className="w-4 h-4" /> Replay App Tour
+                </Button>
                 <Button variant="outline" className="w-full gap-2 text-muted-foreground" onClick={() => { localStorage.removeItem("tradeai_onboarded"); window.location.href = "/onboarding"; }}>
                   Re-run Setup Wizard
                 </Button>
