@@ -209,23 +209,15 @@ export function AppTour() {
 
   const isMobile = typeof window !== "undefined" && window.innerWidth < 768;
 
-  const cardSide: "center" | "right" = (!isMobile && current.target && spotlight) ? "right" : "center";
-
-  const rawLeft = cardSide === "right" && spotlight
-    ? spotlight.left + spotlight.width + 16
-    : null;
-  const rawTop = cardSide === "right" && spotlight
-    ? Math.max(16, spotlight.top + spotlight.height / 2 - 160)
-    : null;
-
+  // Always anchor the card to the right of the left sidebar (w-16 = 64px).
+  // On mobile (bottom nav, no sidebar) centre it instead.
+  const SIDEBAR_W = 64; // matches w-16 in AppLayout
+  const CARD_GAP  = 12;
   const cardWidth = isMobile ? Math.min(window.innerWidth - 32, 340) : 340;
-  const clampedLeft = rawLeft !== null
-    ? Math.min(rawLeft, window.innerWidth - cardWidth - 8)
-    : null;
 
-  const cardStyle: React.CSSProperties = cardSide === "center"
+  const cardStyle: React.CSSProperties = isMobile
     ? { left: "50%", top: "50%", transform: "translate(-50%, -50%)", width: cardWidth, maxHeight: "calc(100dvh - 32px)" }
-    : { left: clampedLeft!, top: rawTop!, transform: "none", width: cardWidth, maxHeight: "calc(100dvh - 32px)" };
+    : { left: SIDEBAR_W + CARD_GAP, top: "50%", transform: "translateY(-50%)", width: cardWidth, maxHeight: "calc(100dvh - 32px)" };
 
   return (
     <AnimatePresence>
@@ -272,10 +264,10 @@ export function AppTour() {
           {/* Tour card */}
           <motion.div
             key={`card-${step}`}
-            initial={{ opacity: 0, y: cardSide === "center" ? 20 : 8, scale: 0.97 }}
+            initial={{ opacity: 0, y: 12, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 10, scale: 0.96 }}
-            transition={{ duration: 0.25, ease: "easeOut" }}
+            exit={{ opacity: 0, y: 8, scale: 0.96 }}
+            transition={{ duration: 0.22, ease: "easeOut" }}
             className="fixed z-[10000] bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
             style={cardStyle}
           >
