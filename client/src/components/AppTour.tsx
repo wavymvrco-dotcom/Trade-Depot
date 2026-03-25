@@ -207,15 +207,25 @@ export function AppTour() {
   const isFirst = step === 0;
   const isLast = step === STEPS.length - 1;
 
-  const cardSide: "center" | "right" = (current.target && spotlight) ? "right" : "center";
+  const isMobile = typeof window !== "undefined" && window.innerWidth < 768;
 
-  const cardLeft = cardSide === "right" && spotlight
+  const cardSide: "center" | "right" = (!isMobile && current.target && spotlight) ? "right" : "center";
+
+  const rawLeft = cardSide === "right" && spotlight
     ? spotlight.left + spotlight.width + 16
-    : "50%";
-  const cardTop = cardSide === "right" && spotlight
+    : null;
+  const rawTop = cardSide === "right" && spotlight
     ? Math.max(16, spotlight.top + spotlight.height / 2 - 160)
-    : "50%";
-  const cardTransform = cardSide === "center" ? "translate(-50%, -50%)" : "none";
+    : null;
+
+  const cardWidth = isMobile ? Math.min(window.innerWidth - 32, 340) : 340;
+  const clampedLeft = rawLeft !== null
+    ? Math.min(rawLeft, window.innerWidth - cardWidth - 8)
+    : null;
+
+  const cardStyle: React.CSSProperties = cardSide === "center"
+    ? { left: "50%", top: "50%", transform: "translate(-50%, -50%)", width: cardWidth, maxHeight: "calc(100dvh - 32px)" }
+    : { left: clampedLeft!, top: rawTop!, transform: "none", width: cardWidth, maxHeight: "calc(100dvh - 32px)" };
 
   return (
     <AnimatePresence>
@@ -229,9 +239,9 @@ export function AppTour() {
             style={{ background: "rgba(0,0,0,0.72)" }}
           />
 
-          {/* Spotlight cutout */}
+          {/* Spotlight cutout — only on desktop */}
           <AnimatePresence mode="wait">
-            {spotlight && (
+            {!isMobile && spotlight && (
               <motion.div
                 key={`spotlight-${step}`}
                 initial={{ opacity: 0, scale: 0.9 }}
@@ -266,13 +276,8 @@ export function AppTour() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.96 }}
             transition={{ duration: 0.25, ease: "easeOut" }}
-            className="fixed z-[10000] w-[340px] bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
-            style={{
-              left: cardSide === "center" ? "50%" : cardLeft,
-              top: cardSide === "center" ? "50%" : cardTop,
-              transform: cardTransform,
-              maxHeight: "calc(100vh - 32px)",
-            }}
+            className="fixed z-[10000] bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
+            style={cardStyle}
           >
             {/* Header */}
             <div className="flex items-center justify-between px-4 py-3 border-b border-border/60 bg-card/80">
