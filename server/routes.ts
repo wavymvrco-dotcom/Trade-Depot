@@ -37,8 +37,15 @@ async function ensureDemoUser() {
   } catch {}
 }
 
+const SERVER_START_VERSION = Date.now().toString();
+
 export async function registerRoutes(httpServer: Server, app: Express): Promise<Server> {
   await ensureDemoUser().catch(() => {});
+
+  // Version endpoint — clients poll this to detect new deployments
+  app.get("/api/version", (_req, res) => {
+    res.json({ version: SERVER_START_VERSION });
+  });
 
   // --- Auth (simple session-based) ---
   app.post("/api/auth/login", async (req: Request, res: Response) => {

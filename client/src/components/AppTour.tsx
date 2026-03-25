@@ -4,7 +4,7 @@ import {
   LayoutDashboard, LineChart, Target, BarChart2, Bot,
   BookMarked, Store, Activity, Settings, Bell, Newspaper,
   GraduationCap, X, ChevronRight, ChevronLeft, Sparkles,
-  Map, BookOpen, ArrowRight, Zap,
+  Map, BookOpen, ArrowRight, Zap, CalendarDays,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLocation } from "wouter";
@@ -28,7 +28,7 @@ const STEPS: TourStep[] = [
     id: "welcome",
     title: "Welcome to TradeAI Terminal",
     shortDesc: "You're set up! Let's take a quick look at where everything lives so you can start trading smarter right away.",
-    detailDesc: "TradeAI Terminal is your all-in-one AI-powered forex trading environment. It combines live market data, intelligent signal generation, risk management, a trade journal, analytics, and a strategy marketplace — all in one place. This tour will walk you through every section.",
+    detailDesc: "TradeAI Terminal is your all-in-one AI-powered forex trading environment. It combines live market data, intelligent signal generation, risk management, a trade journal, analytics, and a strategy marketplace — all in one place. This tour will walk you through every section of the sidebar.",
     icon: Sparkles,
     iconColor: "text-primary",
     badge: "Welcome",
@@ -38,8 +38,8 @@ const STEPS: TourStep[] = [
     target: '[data-testid="nav-link-terminal"]',
     navPath: "/",
     title: "Trading Terminal",
-    shortDesc: "Your main hub — live prices, TradingView charts, your open positions, and one-click AI signal generation.",
-    detailDesc: "The Trading Terminal is where you execute trades. You'll see live forex prices from Yahoo Finance, an embedded TradingView chart for technical analysis, your active positions, and a panel to generate AI-powered BUY/SELL signals based on ICT/SMC methodology. You can also enable Auto-Trade mode to let the AI execute high-confidence signals automatically.",
+    shortDesc: "Your main hub — live prices, TradingView charts, open positions, and one-click AI signal generation.",
+    detailDesc: "The Trading Terminal is where you execute trades. See live forex prices, an embedded TradingView chart, your active positions, and a panel to generate AI-powered BUY/SELL signals using ICT/SMC methodology. Enable Auto-Trade mode to let the AI execute high-confidence signals automatically.",
     icon: LayoutDashboard,
     iconColor: "text-primary",
   },
@@ -49,7 +49,7 @@ const STEPS: TourStep[] = [
     navPath: "/analysis",
     title: "Market Analysis",
     shortDesc: "Deep technical analysis, candlestick patterns, support/resistance levels, and AI chart reading.",
-    detailDesc: "The Analysis page gives you a full-screen TradingView chart plus an AI layer that reads the chart, identifies patterns, and gives you a written analysis of what it sees. Use this before making trade decisions to get a second opinion from the AI.",
+    detailDesc: "The Analysis page gives you a full-screen TradingView chart plus an AI layer that reads the chart, identifies patterns, and produces a written analysis of what it sees. Use this before making trade decisions to get a second opinion from the AI.",
     icon: LineChart,
     iconColor: "text-blue-400",
   },
@@ -58,8 +58,8 @@ const STEPS: TourStep[] = [
     target: '[data-testid="nav-link-strategy"]',
     navPath: "/strategy",
     title: "Strategy Builder",
-    shortDesc: "Set up your trading profile, run the AI scorecard, and get a momentum forecast before you trade.",
-    detailDesc: "The Strategy Builder is where you define who you are as a trader — your pairs, session, risk per trade, style, and AI instructions. The AI then grades your setup across 6 dimensions (Capital, Risk, R:R, Exposure, Style, AI Instructions) and gives you a Momentum Forecast so you know whether market conditions match your strategy today.",
+    shortDesc: "Set your trading profile, run the AI scorecard, and get a momentum forecast before you trade.",
+    detailDesc: "Define who you are as a trader — your pairs, session, risk per trade, style, and AI instructions. The AI then grades your setup across 6 dimensions and gives you a Momentum Forecast so you know whether market conditions match your strategy today.",
     icon: Target,
     iconColor: "text-orange-400",
   },
@@ -68,21 +68,20 @@ const STEPS: TourStep[] = [
     target: '[data-testid="nav-link-analytics"]',
     navPath: "/analytics",
     title: "Analytics Dashboard",
-    shortDesc: "6-tab performance breakdown — P&L, win rates, patterns, psychology, and AI weekly coaching reports.",
-    detailDesc: "The Analytics Dashboard tracks everything. See your cumulative P&L over time, win/loss ratios by pair and session, your best and worst trading days, emotional patterns from your journal, and a full AI Weekly Report that reads your last 7 days and gives you a personalised coaching summary.",
+    shortDesc: "6-tab performance breakdown — P&L, win rates, patterns, psychology, and AI weekly coaching.",
+    detailDesc: "Track everything: cumulative P&L, win/loss ratios by pair and session, your best and worst trading days, emotional patterns from your journal, and a full AI Weekly Report that reads your last 7 days and gives you a personalised coaching summary.",
     icon: BarChart2,
     iconColor: "text-green-400",
   },
   {
-    id: "ai",
-    target: '[data-testid="nav-link-ai-advisor"]',
-    navPath: "/ai",
-    title: "AI Advisor",
-    shortDesc: "Your personal trading coach — ask anything about your trades, strategy, or the market.",
-    detailDesc: "The AI Advisor is a dedicated chat interface backed by whichever AI provider you've configured (OpenAI, Claude, Gemini, Groq, or Perplexity). It has full context of your trading history, your strategy, and your open positions — so it can give you deeply personalised answers, not generic responses.",
-    icon: Bot,
-    iconColor: "text-purple-400",
-    badge: "AI",
+    id: "calendar",
+    target: '[data-testid="nav-link-calendar"]',
+    navPath: "/calendar",
+    title: "Economic Calendar",
+    shortDesc: "Live high-impact news events — filter by currency and impact to plan around market-moving announcements.",
+    detailDesc: "The Economic Calendar shows upcoming central bank decisions, NFP releases, CPI prints, and other high-impact events that move forex markets. Filter by currency pair relevance and impact level so you know exactly when volatility is expected.",
+    icon: CalendarDays,
+    iconColor: "text-violet-400",
   },
   {
     id: "alerts",
@@ -90,17 +89,48 @@ const STEPS: TourStep[] = [
     navPath: "/alerts",
     title: "Price Alerts",
     shortDesc: "Set alerts on any pair — get push notifications or emails the moment your level is hit.",
-    detailDesc: "Create unlimited price alerts for any forex pair or asset. Set a target price and direction (Above / Below), choose whether to get a push notification, email, or both. Alerts fire in real time and appear in your notification panel on the sidebar.",
+    detailDesc: "Create unlimited price alerts for any forex pair or asset. Set a target price and direction (Above / Below), choose push notification, email, or both. Alerts fire in real time and appear in your notification panel on the sidebar.",
     icon: Bell,
     iconColor: "text-amber-400",
+  },
+  {
+    id: "news",
+    target: '[data-testid="nav-link-news"]',
+    navPath: "/news",
+    title: "Trading News",
+    shortDesc: "AI-filtered forex and macro news — only the events that could actually move your pairs.",
+    detailDesc: "The News feed pulls from top financial RSS sources and filters stories for forex and macro relevance using AI. Stories are tagged by currency pair so you can instantly see what's driving price action in the markets you trade.",
+    icon: Newspaper,
+    iconColor: "text-sky-400",
+  },
+  {
+    id: "ai",
+    target: '[data-testid="nav-link-ai-advisor"]',
+    navPath: "/ai",
+    title: "AI Advisor",
+    shortDesc: "Your personal trading coach — ask anything about your trades, strategy, or the market.",
+    detailDesc: "A dedicated chat interface backed by your configured AI provider (OpenAI, Claude, Gemini, Groq, or Perplexity). It has full context of your trading history, strategy, and open positions — so it gives deeply personalised answers, not generic responses.",
+    icon: Bot,
+    iconColor: "text-purple-400",
+    badge: "AI",
+  },
+  {
+    id: "learn",
+    target: '[data-testid="nav-link-learn"]',
+    navPath: "/learn",
+    title: "Learn",
+    shortDesc: "Step-by-step guides, strategy tutorials, and ICT/SMC methodology explained in plain language.",
+    detailDesc: "The Learn section contains structured educational content covering platform features, trading concepts, ICT/SMC methodology, and risk management. Start here if you're new to AI-assisted trading or want to understand how the signal engine works under the hood.",
+    icon: GraduationCap,
+    iconColor: "text-indigo-400",
   },
   {
     id: "journal",
     target: '[data-testid="nav-link-journal"]',
     navPath: "/journal",
     title: "Trade Journal",
-    shortDesc: "Log every trade with your emotions and notes — the AI reviews each one and gives it a grade.",
-    detailDesc: "Every trade you execute is automatically added to your journal. You can annotate it with your emotional state, your reasoning, and notes. The AI then performs a post-trade review — grading it from A+ to F and highlighting what you did well, what went wrong, and what to do differently next time.",
+    shortDesc: "Log every trade with emotions and notes — the AI reviews each one and gives it a grade.",
+    detailDesc: "Every trade you execute is automatically added to your journal. Annotate it with your emotional state, reasoning, and notes. The AI then performs a post-trade review — grading it from A+ to F and highlighting what you did well, what went wrong, and what to do differently next time.",
     icon: BookMarked,
     iconColor: "text-pink-400",
   },
@@ -110,7 +140,7 @@ const STEPS: TourStep[] = [
     navPath: "/marketplace",
     title: "Strategy Marketplace",
     shortDesc: "Discover and copy proven strategies from other traders, or publish your own.",
-    detailDesc: "The Marketplace lets you browse community-published trading strategies. You can filter by style, pair, win rate, and rating. One click copies any strategy into your profile. If you have a strategy you're proud of, publish it — other traders can rate it and copy it into their setup.",
+    detailDesc: "Browse community-published trading strategies. Filter by style, pair, win rate, and rating. One click copies any strategy into your profile. If you have a strategy you're proud of, publish it — other traders can rate and copy it.",
     icon: Store,
     iconColor: "text-cyan-400",
   },
@@ -119,8 +149,8 @@ const STEPS: TourStep[] = [
     target: '[data-testid="nav-link-health-score"]',
     navPath: "/health",
     title: "Platform Health Score",
-    shortDesc: "See how well your entire setup is configured — scored across 8 categories with improvement tips.",
-    detailDesc: "The Health Score rates your platform configuration across 8 categories: Trading Performance, Strategy Config, Risk Management, AI Integration, Market Monitoring, Journal Activity, Account Health, and Platform Mastery. Each category gets an A–F grade with specific improvement actions so you always know exactly what to fix next.",
+    shortDesc: "See how well your setup is configured — scored across 8 categories with improvement tips.",
+    detailDesc: "The Health Score rates your configuration across 8 categories: Trading Performance, Strategy Config, Risk Management, AI Integration, Market Monitoring, Journal Activity, Account Health, and Platform Mastery. Each gets an A–F grade with specific improvement actions.",
     icon: Activity,
     iconColor: "text-emerald-400",
     badge: "New",
@@ -130,16 +160,16 @@ const STEPS: TourStep[] = [
     target: '[data-testid="nav-link-settings"]',
     navPath: "/settings",
     title: "Settings & Integrations",
-    shortDesc: "Connect your AI provider, broker, email, and notifications — plus see the full update log.",
-    detailDesc: "Settings is where you wire everything up. Connect an AI provider (OpenAI, Claude, Gemini, Groq, or Perplexity), set up your live market data feed, link your broker (OANDA, Interactive Brokers, or MT5), configure email and push notifications, and see the full Update Log of every feature that's been added to the platform.",
+    shortDesc: "Connect your AI provider, broker, email, and notifications — plus the full update log.",
+    detailDesc: "Wire everything up here. Connect an AI provider (OpenAI, Claude, Gemini, Groq, or Perplexity), configure your live data feed, link your broker (OANDA, IB, or MT5), set up email and push notifications, and view the full Update Log of every feature added to the platform.",
     icon: Settings,
     iconColor: "text-slate-400",
   },
   {
     id: "done",
-    title: "You're all set!",
-    shortDesc: "That's the full tour. Head to the terminal and generate your first AI signal whenever you're ready.",
-    detailDesc: "You now know where everything lives. The best way to get started is to go to Strategy Builder, fill in your trading profile, then head to the Terminal and click Generate AI Signal. Your AI will analyse the current market conditions and give you a trade recommendation tailored to your setup. Good luck!",
+    title: "You're ready to trade!",
+    shortDesc: "That's every section covered. Head to Strategy Builder, fill in your profile, then hit Generate AI Signal to get your first recommendation.",
+    detailDesc: "The best starting workflow: go to Strategy Builder → fill in your pairs, session, and risk settings → head to the Terminal → click Generate AI Signal. The AI will analyse the current market and give you a trade recommendation tailored to your setup. Good luck!",
     icon: Zap,
     iconColor: "text-yellow-400",
     badge: "Done!",
@@ -154,7 +184,7 @@ function getSpotlight(selector: string): SpotlightBox | null {
   const el = document.querySelector(selector);
   if (!el) return null;
   const r = el.getBoundingClientRect();
-  const PAD = 6;
+  const PAD = 5;
   return { top: r.top - PAD, left: r.left - PAD, width: r.width + PAD * 2, height: r.height + PAD * 2 };
 }
 
@@ -168,7 +198,7 @@ export function AppTour() {
 
   useEffect(() => {
     if (localStorage.getItem(TOUR_KEY) !== "true") {
-      const t = setTimeout(() => setVisible(true), 800);
+      const t = setTimeout(() => setVisible(true), 600);
       return () => clearTimeout(t);
     }
   }, []);
@@ -180,14 +210,16 @@ export function AppTour() {
       if (box) { setSpotlight(box); return; }
       if (tries > 0) rafRef.current = requestAnimationFrame(() => attempt(tries - 1));
     };
-    attempt(8);
+    attempt(12);
   }, []);
 
   useEffect(() => {
     if (!visible) return;
     const current = STEPS[step];
+    setDetailed(false);
+    if (current.navPath) setLocation(current.navPath);
     updateSpotlight(current);
-  }, [step, visible, updateSpotlight]);
+  }, [step, visible, updateSpotlight, setLocation]);
 
   useEffect(() => () => { if (rafRef.current) cancelAnimationFrame(rafRef.current); }, []);
 
@@ -196,28 +228,38 @@ export function AppTour() {
     setVisible(false);
   };
 
-  const next = () => {
-    if (step < STEPS.length - 1) setStep(s => s + 1);
+  const goTo = (newStep: number) => {
+    if (newStep >= 0 && newStep < STEPS.length) setStep(newStep);
     else dismiss();
   };
 
-  const prev = () => { if (step > 0) setStep(s => s - 1); };
+  const next = () => (step < STEPS.length - 1 ? goTo(step + 1) : dismiss());
+  const prev = () => goTo(step - 1);
 
   const current = STEPS[step];
   const isFirst = step === 0;
   const isLast = step === STEPS.length - 1;
+  const isSidebarStep = !!current.target;
 
   const isMobile = typeof window !== "undefined" && window.innerWidth < 768;
 
-  // Always anchor the card to the right of the left sidebar (w-16 = 64px).
-  // On mobile (bottom nav, no sidebar) centre it instead.
-  const SIDEBAR_W = 64; // matches w-16 in AppLayout
-  const CARD_GAP  = 12;
-  const cardWidth = isMobile ? Math.min(window.innerWidth - 32, 340) : 340;
+  const SIDEBAR_W = 64;
+  const CARD_GAP  = 14;
+  const CARD_W    = isMobile ? Math.min(window.innerWidth - 32, 340) : 340;
+  const CARD_APPROX_H = 320;
 
+  const getCardTop = (): number | string => {
+    if (!spotlight || !isSidebarStep) return "50%";
+    const midY = spotlight.top + spotlight.height / 2;
+    const minTop = 16 + CARD_APPROX_H / 2;
+    const maxTop = (typeof window !== "undefined" ? window.innerHeight : 800) - CARD_APPROX_H / 2 - 16;
+    return Math.max(minTop, Math.min(midY, maxTop));
+  };
+
+  const cardTop = getCardTop();
   const cardStyle: React.CSSProperties = isMobile
-    ? { left: "50%", top: "50%", transform: "translate(-50%, -50%)", width: cardWidth, maxHeight: "calc(100dvh - 32px)" }
-    : { left: SIDEBAR_W + CARD_GAP, top: "50%", transform: "translateY(-50%)", width: cardWidth, maxHeight: "calc(100dvh - 32px)" };
+    ? { left: "50%", top: "50%", transform: "translate(-50%, -50%)", width: CARD_W, maxHeight: "calc(100dvh - 32px)" }
+    : { left: SIDEBAR_W + CARD_GAP, top: cardTop, transform: "translateY(-50%)", width: CARD_W, maxHeight: "calc(100dvh - 32px)" };
 
   return (
     <AnimatePresence>
@@ -231,15 +273,15 @@ export function AppTour() {
             style={{ background: "rgba(0,0,0,0.72)" }}
           />
 
-          {/* Spotlight cutout — only on desktop */}
+          {/* Sidebar item spotlight */}
           <AnimatePresence mode="wait">
-            {!isMobile && spotlight && (
+            {!isMobile && spotlight && isSidebarStep && (
               <motion.div
                 key={`spotlight-${step}`}
-                initial={{ opacity: 0, scale: 0.9 }}
+                initial={{ opacity: 0, scale: 0.88 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.25 }}
+                transition={{ duration: 0.2 }}
                 className="fixed z-[9999] pointer-events-none rounded-xl"
                 style={{
                   top: spotlight.top,
@@ -247,13 +289,12 @@ export function AppTour() {
                   width: spotlight.width,
                   height: spotlight.height,
                   boxShadow: "0 0 0 9999px rgba(0,0,0,0.72)",
-                  border: "2px solid hsl(var(--primary) / 0.8)",
+                  border: "2px solid hsl(var(--primary) / 0.85)",
                   background: "transparent",
                 }}
               >
-                {/* Pulsing ring */}
                 <motion.div
-                  animate={{ scale: [1, 1.08, 1], opacity: [0.6, 0.2, 0.6] }}
+                  animate={{ scale: [1, 1.1, 1], opacity: [0.6, 0.15, 0.6] }}
                   transition={{ repeat: Infinity, duration: 2 }}
                   className="absolute inset-0 rounded-xl border-2 border-primary"
                 />
@@ -261,40 +302,66 @@ export function AppTour() {
             )}
           </AnimatePresence>
 
+          {/* Connector arrow from card to sidebar item */}
+          {!isMobile && spotlight && isSidebarStep && (
+            <motion.div
+              key={`arrow-${step}`}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed z-[10001] pointer-events-none"
+              style={{
+                left: SIDEBAR_W + CARD_GAP - 10,
+                top: typeof cardTop === "number" ? cardTop - 6 : "calc(50% - 6px)",
+                width: 0,
+                height: 0,
+                borderTop: "6px solid transparent",
+                borderBottom: "6px solid transparent",
+                borderRight: "10px solid hsl(var(--card))",
+              }}
+            />
+          )}
+
           {/* Tour card */}
           <motion.div
             key={`card-${step}`}
-            initial={{ opacity: 0, y: 12, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.96 }}
-            transition={{ duration: 0.22, ease: "easeOut" }}
+            initial={{ opacity: 0, x: -8, scale: 0.97 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            exit={{ opacity: 0, x: -4, scale: 0.97 }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
             className="fixed z-[10000] bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
             style={cardStyle}
           >
-            {/* Header */}
-            <div className="flex items-center justify-between px-4 py-3 border-b border-border/60 bg-card/80">
-              <div className="flex items-center gap-2">
-                <div className="flex gap-1">
+            {/* Progress bar header */}
+            <div className="flex items-center justify-between px-4 py-3 border-b border-border/60 bg-card/80 gap-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="flex gap-0.5 flex-shrink-0">
                   {STEPS.map((_, i) => (
                     <motion.div
                       key={i}
-                      animate={{ width: i === step ? 16 : 6, background: i <= step ? "hsl(var(--primary))" : "hsl(var(--muted))" }}
-                      transition={{ duration: 0.25 }}
-                      className="h-1.5 rounded-full"
-                      style={{ width: i === step ? 16 : 6 }}
+                      animate={{
+                        width: i === step ? 14 : 4,
+                        background: i <= step ? "hsl(var(--primary))" : "hsl(var(--muted))",
+                      }}
+                      transition={{ duration: 0.22 }}
+                      className="h-1 rounded-full"
+                      style={{ width: i === step ? 14 : 4 }}
                     />
                   ))}
                 </div>
-                <span className="text-[11px] text-muted-foreground">{step + 1}/{STEPS.length}</span>
+                <span className="text-[10px] text-muted-foreground whitespace-nowrap flex-shrink-0">{step + 1} / {STEPS.length}</span>
               </div>
-              <button onClick={dismiss} className="text-muted-foreground hover:text-foreground transition-colors p-1 rounded" data-testid="tour-close">
+              <button
+                onClick={dismiss}
+                data-testid="tour-close"
+                className="text-muted-foreground hover:text-foreground transition-colors p-1 rounded flex-shrink-0"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Body */}
-            <div className="p-5 space-y-4">
-              {/* Icon + badge */}
+            <div className="p-5 space-y-4 overflow-y-auto" style={{ maxHeight: "calc(100dvh - 160px)" }}>
               <div className="flex items-center gap-3">
                 <div className="w-11 h-11 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
                   <current.icon className={cn("w-5 h-5", current.iconColor)} />
@@ -303,20 +370,24 @@ export function AppTour() {
                   <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="font-bold text-sm leading-tight">{current.title}</h3>
                     {current.badge && (
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-primary/20 text-primary border border-primary/30">
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-primary/20 text-primary border border-primary/30 shrink-0">
                         {current.badge}
                       </span>
                     )}
                   </div>
+                  {isSidebarStep && (
+                    <p className="text-[10px] text-muted-foreground mt-0.5 flex items-center gap-1">
+                      <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary/60" />
+                      Sidebar item {step} of {STEPS.length - 2}
+                    </p>
+                  )}
                 </div>
               </div>
 
-              {/* Description */}
               <p className="text-sm text-muted-foreground leading-relaxed">
                 {detailed ? current.detailDesc : current.shortDesc}
               </p>
 
-              {/* Detailed toggle */}
               {!isFirst && !isLast && (
                 <button
                   onClick={() => setDetailed(d => !d)}
@@ -328,26 +399,25 @@ export function AppTour() {
                 </button>
               )}
 
-              {/* Last step CTA */}
               {isLast && (
                 <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 space-y-2">
                   <p className="text-xs font-semibold text-primary flex items-center gap-1.5">
-                    <Map className="w-3.5 h-3.5" /> Want a more detailed walkthrough?
+                    <Map className="w-3.5 h-3.5" /> Want step-by-step guides?
                   </p>
-                  <p className="text-[11px] text-muted-foreground">The Learn section has step-by-step guides for every feature, including video walkthroughs and strategy tutorials.</p>
+                  <p className="text-[11px] text-muted-foreground">The Learn section has detailed walkthroughs for every feature.</p>
                   <button
                     onClick={() => { dismiss(); setLocation("/learn"); }}
                     data-testid="tour-goto-learn"
                     className="flex items-center gap-1.5 text-[11px] font-semibold text-primary hover:underline"
                   >
-                    Open detailed guide <ArrowRight className="w-3 h-3" />
+                    Open Learn section <ArrowRight className="w-3 h-3" />
                   </button>
                 </div>
               )}
             </div>
 
-            {/* Footer nav */}
-            <div className="flex items-center gap-2 px-4 pb-4">
+            {/* Footer navigation */}
+            <div className="flex items-center gap-2 px-4 py-3 border-t border-border/50">
               {!isFirst && (
                 <button
                   onClick={prev}

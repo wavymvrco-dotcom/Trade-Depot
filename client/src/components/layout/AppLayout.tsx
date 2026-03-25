@@ -23,6 +23,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { AppTour, useTourReset } from "@/components/AppTour";
 import { Map } from "lucide-react";
+import { UpdateBanner } from "@/components/UpdateBanner";
+import { WhatsNewModal } from "@/components/WhatsNewModal";
 
 function EmailVerificationBanner() {
   const { user } = useAuth();
@@ -419,6 +421,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         </motion.aside>
 
         <main className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
+          <UpdateBanner />
           <EmailVerificationBanner />
           <BrokerAutoTradeBanner />
           {children}
@@ -458,6 +461,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
       <KeyboardShortcuts open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
       <AppTour />
+      <WhatsNewModal />
     </div>
   );
 }

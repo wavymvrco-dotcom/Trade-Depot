@@ -180,6 +180,7 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
       // 3. Mark onboarding complete — localStorage is the primary gate,
       //    server-side is best-effort (session may have expired on restart)
       localStorage.setItem("tradeai_onboarded", "true");
+      localStorage.removeItem("tradeai_tour_seen");
       try {
         await apiRequest("POST", "/api/settings/complete-onboarding", {});
       } catch {
@@ -308,6 +309,7 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
                     data-testid="button-skip-onboarding"
                     onClick={() => {
                       localStorage.setItem("tradeai_onboarded", "true");
+                      localStorage.removeItem("tradeai_tour_seen");
                       fetch("/api/settings/complete-onboarding", { method: "POST", credentials: "include" }).catch(() => {});
                       onComplete?.();
                     }}
