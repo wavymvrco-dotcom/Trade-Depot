@@ -6,6 +6,30 @@ import { calcProfit as sharedCalcProfit, getSymbolConfig } from "./pips";
 
 let running = false;
 
+// ─── Trading Session Helpers ──────────────────────────────────────────────────
+
+const SESSION_UTC_HOURS: Record<string, [number, number]> = {
+  sydney:            [21, 6],
+  tokyo:             [23, 8],
+  london:            [7, 16],
+  new_york:          [12, 21],
+  us_london_overlap: [12, 16],
+};
+
+function isSessionOpen(open: number, close: number, utcHour: number): boolean {
+  if (open < close) return utcHour >= open && utcHour < close;
+  return utcHour >= open || utcHour < close; // crosses midnight
+}
+
+function isInActiveSessions(sessions: string[] | null | undefined): boolean {
+  if (!sessions || sessions.length === 0) return true; // no restriction = always trade
+  const utcHour = new Date().getUTCHours() + new Date().getUTCMinutes() / 60;
+  return sessions.some(s => {
+    const hours = SESSION_UTC_HOURS[s.toLowerCase()];
+    return hours ? isSessionOpen(hours[0], hours[1], utcHour) : false;
+  });
+}
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function calcProfit(type: string, entryPrice: number, exitPrice: number, symbol: string, lots: number) {
@@ -144,6 +168,25 @@ async function runAutoTradePass() {
         const settings = await storage.getUserSettings(user.id);
         if (!settings?.autoTrade) continue;
 
+        // ── Session / off-hours check ───────────────────────────────────────
+        const activeSessions = (settings as any).activeSessions as string[] | null;
+        const offHoursBehavior = (settings as any).offHoursBehavior as string || "pause";
+        const offHoursRiskReduction = (settings as any).offHoursRiskReduction as number ?? 50;
+        const inSession = isInActiveSessions(activeSessions);
+
+        if (!inSession) {
+          if (offHoursBehavior === "pause") {
+            console.log(`[AutoTrade] Off-hours — paused for ${user.username}`);
+            continue;
+          }
+          if (offHoursBehavior === "alert_only") {
+            await generateAiSignal(user.id).catch(() => {});
+            console.log(`[AutoTrade] Off-hours alert-only signal generated for ${user.username}`);
+            continue;
+          }
+          // ai_autonomous: proceed but reduce risk below
+        }
+
         const strategy = await storage.getActiveStrategy(user.id);
         if (!strategy) continue;
 
@@ -155,7 +198,12 @@ async function runAutoTradePass() {
           await storage.updateSignalStatus(pending.id, "executed");
           const entryPrice = pending.entryPrice || prices[pending.symbol]?.bid || 1;
           const accountSize = (strategy as any).accountSize || 10000;
-          const riskPct = parseFloat(String(strategy.riskPercent || "2")) || 2;
+          let riskPct = parseFloat(String(strategy.riskPercent || "2")) || 2;
+          // Apply off-hours risk reduction for AI Autonomous mode
+          if (!inSession && offHoursBehavior === "ai_autonomous") {
+            riskPct = riskPct * (1 - offHoursRiskReduction / 100);
+            riskPct = Math.max(0.01, riskPct);
+          }
           const slPips = pending.stopLoss
             ? Math.round(Math.abs(entryPrice - pending.stopLoss) / getSymbolConfig(pending.symbol).pipSize)
             : getSymbolConfig(pending.symbol).minSL * 2;

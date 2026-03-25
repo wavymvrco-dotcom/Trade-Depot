@@ -1116,23 +1116,30 @@ export default function Analytics() {
   return (
     <AppLayout>
       <div className="flex-1 overflow-hidden flex flex-col h-full bg-background">
-        <div className="h-14 md:h-16 border-b border-border px-4 md:px-6 py-3 bg-card/40 shrink-0 flex items-center justify-between">
-          <motion.h1 initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="text-lg md:text-2xl font-bold flex items-center gap-2">
-            <BarChart2 className="w-5 h-5 text-primary" />
-            Analytics
-          </motion.h1>
-          <div className="flex items-center gap-2">
-            <div className="flex bg-muted/50 rounded-lg p-1 overflow-x-auto">
-              {["overview", "risk", "backtest", "correlation", "sessions", "leaderboard"].map(tab => (
-                <button key={tab} data-testid={`tab-${tab}`}
-                  className={`px-2 md:px-4 py-1.5 rounded-md text-[10px] md:text-xs font-semibold transition-all capitalize whitespace-nowrap ${activeTab === tab ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
-                  onClick={() => setActiveTab(tab)}
-                >{tab === "risk" ? "⚠ Risk" : tab}</button>
-              ))}
-            </div>
-            <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs shrink-0" onClick={() => window.open("/api/export/analytics", "_blank")} data-testid="button-export-analytics">
-              <Download className="w-3.5 h-3.5" /> CSV
+        <div className="border-b border-border bg-card/40 shrink-0">
+          <div className="h-12 md:h-14 px-4 md:px-6 flex items-center justify-between">
+            <motion.h1 initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="text-lg md:text-2xl font-bold flex items-center gap-2">
+              <BarChart2 className="w-5 h-5 text-primary" />
+              Analytics
+            </motion.h1>
+            <Button variant="outline" size="sm" className="h-7 md:h-8 gap-1.5 text-xs shrink-0" onClick={() => window.open("/api/export/analytics", "_blank")} data-testid="button-export-analytics">
+              <Download className="w-3.5 h-3.5" /> <span className="hidden sm:inline">CSV</span>
             </Button>
+          </div>
+          <div className="flex overflow-x-auto scrollbar-hide border-t border-border/40 px-2 md:px-4 gap-0.5 pb-0">
+            {[
+              { id: "overview", label: "Overview" },
+              { id: "risk", label: "Risk" },
+              { id: "backtest", label: "Backtest" },
+              { id: "correlation", label: "Correlation" },
+              { id: "sessions", label: "Sessions" },
+              { id: "leaderboard", label: "Leaderboard" },
+            ].map(tab => (
+              <button key={tab.id} data-testid={`tab-${tab.id}`}
+                className={`px-3 md:px-5 py-2 text-[11px] md:text-xs font-semibold transition-all whitespace-nowrap border-b-2 -mb-px ${activeTab === tab.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                onClick={() => setActiveTab(tab.id)}
+              >{tab.label}</button>
+            ))}
           </div>
         </div>
 

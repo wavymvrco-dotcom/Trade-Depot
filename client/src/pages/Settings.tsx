@@ -55,6 +55,15 @@ const CHANGELOG: Array<{
   features: Array<{ icon: React.ElementType; text: string; tag?: string }>;
 }> = [
   {
+    version: "2.6", date: "Mar 25, 2026", label: "new",
+    features: [
+      { icon: Globe, text: "Multi-asset news — instrument tabs (Forex, Stocks, Crypto, Bonds, Commodities, Indices) with AI sentiment for each asset class", tag: "News" },
+      { icon: Map, text: "Trading Hours & Sessions — set your timezone, select active sessions (London, NY, Tokyo…), and configure off-hours AI behavior", tag: "Settings" },
+      { icon: Bot, text: "Off-hours AI Autonomy — AI can trade autonomously at reduced risk outside your preferred sessions, or generate alerts only", tag: "AI" },
+      { icon: Sparkles, text: "Instrument selection in onboarding — personalize the AI and news to the markets you trade (forex, stocks, crypto, bonds, commodities, indices)", tag: "Onboarding" },
+    ],
+  },
+  {
     version: "2.5", date: "Mar 24, 2026", label: "new",
     features: [
       { icon: Crown, text: "Admin Panel with full user management, platform stats, trade monitoring, marketplace moderation, and broadcast messaging", tag: "Admin" },
@@ -245,6 +254,12 @@ export default function Settings() {
   const [autoTrade, setAutoTrade] = useState(false);
   const [riskMode, setRiskMode] = useState("moderate");
 
+  // Trading Hours
+  const [tradingTimezone, setTradingTimezone] = useState("UTC");
+  const [activeSessions, setActiveSessions] = useState<string[]>([]);
+  const [offHoursBehavior, setOffHoursBehavior] = useState("pause");
+  const [offHoursRiskReduction, setOffHoursRiskReduction] = useState(50);
+
   // Per-integration test state
   const [tvStatus, setTvStatus] = useState<TestStatus>("idle");
   const [tvMsg, setTvMsg] = useState("");
@@ -377,8 +392,13 @@ export default function Settings() {
       setNotifications(settings.notifications ?? true);
       setAutoTrade(settings.autoTrade ?? false);
       setRiskMode(settings.riskMode ?? "moderate");
-      // Email settings
+      // Trading Hours
       const s = settings as any;
+      setTradingTimezone(s.tradingTimezone ?? "UTC");
+      setActiveSessions(s.activeSessions ?? []);
+      setOffHoursBehavior(s.offHoursBehavior ?? "pause");
+      setOffHoursRiskReduction(s.offHoursRiskReduction ?? 50);
+      // Email settings
       setEmailAddress(s.emailAddress ?? "");
       setEmailNotifications(s.emailNotifications ?? false);
       setSmtpHost(s.smtpHost ?? "");
@@ -433,6 +453,18 @@ export default function Settings() {
       toast({ title: "Preferences saved", className: "border-green-500/50" });
     } catch (e: any) { toast({ title: "Save failed", description: e.message, variant: "destructive" }); }
   };
+
+  const saveHours = async () => {
+    try {
+      await saveSettings.mutateAsync({
+        tradingTimezone, activeSessions, offHoursBehavior, offHoursRiskReduction,
+      } as any);
+      toast({ title: "Trading hours saved", className: "border-green-500/50" });
+    } catch (e: any) { toast({ title: "Save failed", description: e.message, variant: "destructive" }); }
+  };
+
+  const toggleSession = (id: string) =>
+    setActiveSessions(prev => prev.includes(id) ? prev.filter(s => s !== id) : [...prev, id]);
 
   // --- Sub-components ---
 
@@ -917,6 +949,122 @@ export default function Settings() {
                     </Button>
                   </div>
                 </div>
+              </motion.div>
+            </div>
+
+            {/* ━━━━ TRADING HOURS ━━━━ */}
+            <div>
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3 px-1">Trading Hours & Sessions</p>
+              <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.21 }}
+                className="bg-card/50 border border-border rounded-xl p-5 space-y-5">
+
+                {/* Timezone */}
+                <div>
+                  <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2 block">Your Timezone</Label>
+                  <select
+                    value={tradingTimezone}
+                    onChange={e => setTradingTimezone(e.target.value)}
+                    className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm"
+                    data-testid="select-timezone"
+                  >
+                    {[
+                      ["UTC",              "UTC — Coordinated Universal Time"],
+                      ["America/New_York", "UTC-5/4 — New York (US Eastern)"],
+                      ["America/Chicago",  "UTC-6/5 — Chicago (US Central)"],
+                      ["America/Denver",   "UTC-7/6 — Denver (US Mountain)"],
+                      ["America/Los_Angeles","UTC-8/7 — Los Angeles (US Pacific)"],
+                      ["Europe/London",    "UTC+0/1 — London (UK)"],
+                      ["Europe/Paris",     "UTC+1/2 — Paris / Frankfurt (CE(S)T)"],
+                      ["Asia/Tokyo",       "UTC+9 — Tokyo"],
+                      ["Asia/Singapore",   "UTC+8 — Singapore / Hong Kong"],
+                      ["Asia/Dubai",       "UTC+4 — Dubai (GST)"],
+                      ["Australia/Sydney", "UTC+10/11 — Sydney"],
+                    ].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  </select>
+                  <p className="text-[11px] text-muted-foreground mt-1">Used to display session times in your local timezone.</p>
+                </div>
+
+                {/* Active Sessions */}
+                <div>
+                  <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2 block">Active Trading Sessions</Label>
+                  <p className="text-[11px] text-muted-foreground mb-3">Select the sessions the AI is allowed to trade. Leave all unselected to trade 24/7.</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {[
+                      { id: "sydney",            label: "Sydney",              hours: "21:00 – 06:00 UTC", color: "text-sky-400" },
+                      { id: "tokyo",             label: "Tokyo",               hours: "23:00 – 08:00 UTC", color: "text-red-400" },
+                      { id: "london",            label: "London",              hours: "07:00 – 16:00 UTC", color: "text-blue-400" },
+                      { id: "new_york",          label: "New York",            hours: "12:00 – 21:00 UTC", color: "text-green-400" },
+                      { id: "us_london_overlap", label: "US/London Overlap",   hours: "12:00 – 16:00 UTC", color: "text-amber-400" },
+                    ].map(s => {
+                      const active = activeSessions.includes(s.id);
+                      return (
+                        <button key={s.id} onClick={() => toggleSession(s.id)}
+                          className={cn("flex items-center gap-3 p-3 rounded-lg border text-left transition-all",
+                            active ? "border-primary bg-primary/10" : "border-border bg-muted/20 hover:border-border/80"
+                          )}
+                          data-testid={`session-${s.id}`}
+                        >
+                          <div className={cn("w-2.5 h-2.5 rounded-full shrink-0", active ? "bg-primary" : "bg-muted-foreground/30")} />
+                          <div>
+                            <p className={cn("text-xs font-semibold", active ? s.color : "text-foreground")}>{s.label}</p>
+                            <p className="text-[10px] text-muted-foreground font-mono">{s.hours}</p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Off-Hours Behavior */}
+                <div>
+                  <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2 block">Off-Hours AI Behavior</Label>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {[
+                      { id: "pause",         label: "Pause",          desc: "AI stops all trading outside sessions", icon: "⏸" },
+                      { id: "ai_autonomous", label: "AI Autonomous",  desc: "AI trades at reduced risk autonomously", icon: "🤖" },
+                      { id: "alert_only",    label: "Alert Only",     desc: "AI generates signals but doesn't execute", icon: "🔔" },
+                    ].map(b => (
+                      <button key={b.id} onClick={() => setOffHoursBehavior(b.id)}
+                        className={cn("p-3 rounded-lg border text-left transition-all",
+                          offHoursBehavior === b.id ? "border-primary bg-primary/10" : "border-border bg-muted/20 hover:border-border/80"
+                        )}
+                        data-testid={`offhours-${b.id}`}
+                      >
+                        <span className="text-base">{b.icon}</span>
+                        <p className="text-xs font-semibold mt-1">{b.label}</p>
+                        <p className="text-[10px] text-muted-foreground leading-relaxed mt-0.5">{b.desc}</p>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Risk reduction slider — only shown for AI Autonomous */}
+                {offHoursBehavior === "ai_autonomous" && (
+                  <div>
+                    <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2 block">
+                      Off-Hours Risk Reduction: <span className="text-primary">{offHoursRiskReduction}%</span>
+                    </Label>
+                    <input
+                      type="range" min={10} max={90} step={5}
+                      value={offHoursRiskReduction}
+                      onChange={e => setOffHoursRiskReduction(parseInt(e.target.value))}
+                      className="w-full accent-primary"
+                      data-testid="slider-risk-reduction"
+                    />
+                    <div className="flex justify-between text-[10px] text-muted-foreground mt-0.5">
+                      <span>10% reduction (minimal)</span>
+                      <span>90% reduction (very cautious)</span>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground mt-1">
+                      During off-hours the AI will reduce position sizes by {offHoursRiskReduction}% to limit overnight exposure.
+                    </p>
+                  </div>
+                )}
+
+                <Button className="w-full gap-2" onClick={saveHours} disabled={saveSettings.isPending} data-testid="save-trading-hours">
+                  <Save className="w-4 h-4" />
+                  {saveSettings.isPending ? "Saving…" : "Save Trading Hours"}
+                </Button>
               </motion.div>
             </div>
 

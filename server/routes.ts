@@ -2309,9 +2309,11 @@ Respond ONLY with this JSON:
   });
 
   // ─── Forex News ────────────────────────────────────────────────────────────
-  app.get("/api/news/forex", async (_req: Request, res: Response) => {
+  app.get("/api/news/forex", async (req: Request, res: Response) => {
     try {
-      const articles = await getForexNews();
+      const instrumentsParam = req.query.instruments as string | undefined;
+      const instruments = instrumentsParam ? instrumentsParam.split(",").map(s => s.trim()).filter(Boolean) : undefined;
+      const articles = await getForexNews(instruments);
       res.json(articles);
     } catch (e: any) {
       res.status(500).json({ message: e.message });

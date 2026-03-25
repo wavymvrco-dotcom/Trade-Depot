@@ -6,7 +6,7 @@ import {
   Eye, EyeOff, AlertCircle, PlugZap, Lock, Zap, BarChart2,
   CalendarDays, Bell, TrendingUp, Settings, Brain, Activity,
   DollarSign, Percent, SlidersHorizontal, Info, CheckCheck,
-  Newspaper,
+  Newspaper, TrendingDown, Bitcoin, Landmark, Wheat, Globe,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -81,13 +81,23 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
   const [autoTrade, setAutoTrade] = useState(false);
   const [strategyDesc, setStrategyDesc] = useState("");
 
-  const totalSteps = 5;
+  // ── Instrument selection ──────────────────────────────────────────
+  const [tradingInstruments, setTradingInstruments] = useState<string[]>(["forex"]);
+
+  const toggleInstrument = (id: string) => {
+    setTradingInstruments(prev =>
+      prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
+    );
+  };
+
+  const totalSteps = 6;
   const aiDone = aiStatus === "connected";
   const brokerDone = brokerStatus === "connected";
 
   const canProceed = () => {
-    if (step === 2) return aiDone;
-    if (step === 3) return brokerDone;
+    if (step === 2) return tradingInstruments.length > 0;
+    if (step === 3) return aiDone;
+    if (step === 4) return brokerDone;
     return true;
   };
 
@@ -129,8 +139,9 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
 
   const handleNext = () => {
     if (!canProceed()) {
-      if (step === 2) toast({ title: "AI connection required", description: "Test and verify your AI provider to continue.", variant: "destructive" });
-      if (step === 3) toast({ title: "Broker connection required", description: "Test and verify your broker to continue.", variant: "destructive" });
+      if (step === 2) toast({ title: "Select at least one market", description: "Choose what you'll trade to continue.", variant: "destructive" });
+      if (step === 3) toast({ title: "AI connection required", description: "Test and verify your AI provider to continue.", variant: "destructive" });
+      if (step === 4) toast({ title: "Broker connection required", description: "Test and verify your broker to continue.", variant: "destructive" });
       return;
     }
     if (step < totalSteps) setStep(s => s + 1);
@@ -156,11 +167,12 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
         isActive: true,
       });
 
-      // 2. Save preferences (autoTrade, riskMode, notifications)
+      // 2. Save preferences (autoTrade, riskMode, notifications, instruments)
       await apiRequest("POST", "/api/settings", {
         autoTrade,
         notifications: true,
         riskMode: strategyGoal === "aggressive" ? "high" : strategyGoal === "conservative" ? "low" : "moderate",
+        tradingInstruments,
       });
 
       // 3. Mark onboarding complete — localStorage is the primary gate,
@@ -200,7 +212,7 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
   const providerInfo = AI_PROVIDERS.find(p => p.id === selectedProvider);
   const brokerInfo   = BROKER_OPTIONS.find(b => b.id === brokerType);
 
-  const stepLabels = ["Welcome", "AI Provider", "Broker", "Preferences", "Done"];
+  const stepLabels = ["Welcome", "Markets", "AI Provider", "Broker", "Preferences", "Done"];
 
   return (
     <div className="min-h-[100dvh] w-screen bg-background flex flex-col items-center justify-center p-4 relative overflow-y-auto">
@@ -249,7 +261,7 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
                   </div>
                   <div>
                     <h1 className="text-2xl font-bold tracking-tight">Welcome to TradeAI{user?.username ? `, ${user.username}` : ""}!</h1>
-                    <p className="text-muted-foreground text-sm mt-0.5">Your autonomous AI trading terminal. Let's get you set up in 4 steps.</p>
+                    <p className="text-muted-foreground text-sm mt-0.5">Your autonomous AI trading terminal. Let's get you set up in 5 steps.</p>
                   </div>
                 </div>
 
@@ -305,8 +317,69 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
               </motion.div>
             )}
 
-            {/* ─── STEP 2: AI Provider ─────────────────────────── */}
+            {/* ─── STEP 2: What will you trade? ─────────────────── */}
             {step === 2 && (
+              <motion.div key="s2" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} className="space-y-5">
+                <div>
+                  <h2 className="text-2xl font-bold">What will you trade?</h2>
+                  <p className="text-muted-foreground text-sm mt-1">Select all asset classes you plan to trade. This personalises your news feed and AI signals. You can change this anytime in Settings.</p>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {[
+                    { id: "forex",       Icon: Globe,        label: "Forex",        sub: "Currency pairs",         color: "text-blue-400",   bg: "border-blue-500 bg-blue-500/10",   badge: "Core feature" },
+                    { id: "stocks",      Icon: TrendingUp,   label: "Stocks",       sub: "Equities & ETFs",        color: "text-green-400",  bg: "border-green-500 bg-green-500/10", badge: "" },
+                    { id: "crypto",      Icon: Bitcoin,      label: "Crypto",       sub: "BTC, ETH & more",        color: "text-orange-400", bg: "border-orange-500 bg-orange-500/10", badge: "" },
+                    { id: "bonds",       Icon: Landmark,     label: "Bonds",        sub: "Treasuries & fixed income", color: "text-purple-400", bg: "border-purple-500 bg-purple-500/10", badge: "" },
+                    { id: "commodities", Icon: Wheat,        label: "Commodities",  sub: "Gold, oil & more",       color: "text-amber-400",  bg: "border-amber-500 bg-amber-500/10", badge: "" },
+                    { id: "indices",     Icon: BarChart2,    label: "Indices",      sub: "S&P 500, FTSE & more",   color: "text-cyan-400",   bg: "border-cyan-500 bg-cyan-500/10",   badge: "" },
+                  ].map(({ id, Icon, label, sub, color, bg, badge }) => {
+                    const selected = tradingInstruments.includes(id);
+                    return (
+                      <motion.button
+                        key={id}
+                        whileTap={{ scale: 0.97 }}
+                        onClick={() => toggleInstrument(id)}
+                        data-testid={`button-instrument-${id}`}
+                        className={cn(
+                          "p-4 rounded-xl border-2 text-left transition-all duration-150 relative",
+                          selected ? bg : "border-border bg-card/40 hover:border-primary/40 hover:bg-muted/20"
+                        )}
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          <Icon className={cn("w-5 h-5", selected ? color : "text-muted-foreground")} />
+                          {selected && <CheckCircle2 className={cn("w-4 h-4", color)} />}
+                        </div>
+                        <p className="font-semibold text-sm">{label}</p>
+                        <p className="text-[11px] text-muted-foreground">{sub}</p>
+                        {badge && (
+                          <span className="absolute top-2 right-2 text-[9px] font-bold px-1.5 py-0.5 rounded bg-primary/20 text-primary border border-primary/30">
+                            {badge}
+                          </span>
+                        )}
+                      </motion.button>
+                    );
+                  })}
+                </div>
+
+                {tradingInstruments.length === 0 && (
+                  <div className="text-xs text-amber-500 flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2.5">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    Select at least one market to continue.
+                  </div>
+                )}
+
+                {tradingInstruments.length > 0 && (
+                  <div className="text-xs text-primary flex items-center gap-1.5 bg-primary/8 border border-primary/20 rounded-lg px-3 py-2.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    Selected: {tradingInstruments.map(i => i.charAt(0).toUpperCase() + i.slice(1)).join(", ")}
+                  </div>
+                )}
+              </motion.div>
+            )}
+
+            {/* ─── STEP 3: AI Provider ─────────────────────────── */}
+            {step === 3 && (
               <motion.div key="s2" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} className="space-y-4">
                 <div>
                   <h2 className="text-2xl font-bold">Connect Your AI Provider</h2>
@@ -394,8 +467,8 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
               </motion.div>
             )}
 
-            {/* ─── STEP 3: Broker ──────────────────────────────── */}
-            {step === 3 && (
+            {/* ─── STEP 4: Broker ──────────────────────────────── */}
+            {step === 4 && (
               <motion.div key="s3" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} className="space-y-4">
                 <div>
                   <h2 className="text-2xl font-bold">Connect Brokerage</h2>
@@ -525,8 +598,8 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
               </motion.div>
             )}
 
-            {/* ─── STEP 4: Strategy & Preferences ─────────────── */}
-            {step === 4 && (
+            {/* ─── STEP 5: Strategy & Preferences ─────────────── */}
+            {step === 5 && (
               <motion.div key="s4" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} className="space-y-5">
                 <div>
                   <h2 className="text-2xl font-bold">Strategy & Preferences</h2>
@@ -644,8 +717,8 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
               </motion.div>
             )}
 
-            {/* ─── STEP 5: Done ────────────────────────────────── */}
-            {step === 5 && (
+            {/* ─── STEP 6: Done ────────────────────────────────── */}
+            {step === 6 && (
               <motion.div key="s5" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} className="space-y-5">
                 <div className="flex flex-col items-center text-center pt-2">
                   <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", bounce: 0.5, delay: 0.15 }}

@@ -147,6 +147,12 @@ export const userSettings = pgTable("user_settings", {
   smtpPort: integer("smtp_port"),
   smtpUser: text("smtp_user"),
   smtpPass: text("smtp_pass"),
+  // Trading instruments & hours
+  tradingInstruments: text("trading_instruments").array(),
+  tradingTimezone: text("trading_timezone").default("UTC"),
+  activeSessions: text("active_sessions").array(),
+  offHoursBehavior: text("off_hours_behavior").default("pause"),
+  offHoursRiskReduction: integer("off_hours_risk_reduction").default(50),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 

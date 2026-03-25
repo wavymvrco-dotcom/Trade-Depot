@@ -449,12 +449,44 @@ export default function Marketplace() {
 
           {/* Grid */}
           {filtered.length === 0 ? (
-            <div className="text-center py-20 text-muted-foreground">
-              <Store className="w-10 h-10 mx-auto mb-3 opacity-30" />
-              <p className="text-sm font-medium">
-                {search || styleFilter !== "all" ? "No strategies match your filters" : "No strategies yet — be the first!"}
-              </p>
-            </div>
+            search || styleFilter !== "all" ? (
+              <div className="text-center py-20 text-muted-foreground">
+                <Search className="w-10 h-10 mx-auto mb-3 opacity-30" />
+                <p className="text-sm font-medium">No strategies match your filters</p>
+                <p className="text-xs mt-1 opacity-60">Try a different style or clear the search</p>
+              </div>
+            ) : (
+              <div className="space-y-6">
+                <div className="text-center py-10">
+                  <div className="w-16 h-16 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center mx-auto mb-4">
+                    <Store className="w-8 h-8 text-primary" />
+                  </div>
+                  <h3 className="font-bold text-lg">No strategies yet</h3>
+                  <p className="text-sm text-muted-foreground mt-1 max-w-xs mx-auto">
+                    Be the first to publish your trading strategy and start building your reputation.
+                  </p>
+                  <Button className="mt-4 gap-2" onClick={() => setShowPublish(true)} data-testid="empty-publish-btn">
+                    <Plus className="w-4 h-4" /> Publish First Strategy
+                  </Button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  {[
+                    { icon: Users, title: "Share your edge", desc: "Publish your proven strategy and help other traders benefit from your experience." },
+                    { icon: Heart, title: "Vote & discover", desc: "Vote on strategies you find valuable. The best ones rise to the top naturally." },
+                    { icon: Copy, title: "Apply in one click", desc: "Copy any strategy directly into your trading settings with a single click." },
+                  ].map(item => (
+                    <div key={item.title} className="bg-card/40 border border-border rounded-xl p-4 text-center">
+                      <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center mx-auto mb-3">
+                        <item.icon className="w-5 h-5 text-primary" />
+                      </div>
+                      <p className="text-sm font-semibold mb-1">{item.title}</p>
+                      <p className="text-xs text-muted-foreground leading-relaxed">{item.desc}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
               {filtered.map(listing => (

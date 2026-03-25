@@ -3,16 +3,28 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { useSettings } from "@/hooks/useApi";
 import { TradingViewCalendar } from "@/components/news/TradingViewCalendar";
 import { cn } from "@/lib/utils";
 import {
   Newspaper, RefreshCw, TrendingUp, TrendingDown, Minus,
   ExternalLink, Zap, Calendar, Clock, ChevronDown, ChevronUp,
-  AlertTriangle, Globe, Star,
+  AlertTriangle, Globe, Star, Sparkles,
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 
+const INSTRUMENT_TABS = [
+  { id: "all",         label: "All",          color: "text-foreground" },
+  { id: "forex",       label: "Forex",        color: "text-blue-400" },
+  { id: "stocks",      label: "Stocks",       color: "text-green-400" },
+  { id: "crypto",      label: "Crypto",       color: "text-orange-400" },
+  { id: "bonds",       label: "Bonds",        color: "text-purple-400" },
+  { id: "commodities", label: "Commodities",  color: "text-amber-400" },
+  { id: "indices",     label: "Indices",      color: "text-sky-400" },
+] as const;
+
 const CURRENCY_TABS = ["All", "USD", "EUR", "GBP", "JPY", "AUD", "CAD", "CHF", "XAU"] as const;
+
 const CATEGORY_LABELS: Record<string, string> = {
   "central-bank": "Central Bank",
   "macro": "Macro",
@@ -38,6 +50,7 @@ interface NewsArticle {
   source: string;
   publishedAt: string;
   currencies: string[];
+  instruments: string[];
   category: string;
 }
 
@@ -143,7 +156,6 @@ function ArticleCard({ article, index }: { article: NewsArticle; index: number }
           </p>
         )}
 
-        {/* AI Analysis */}
         <AnimatePresence>
           {sentiment && expanded && (
             <motion.div
@@ -192,11 +204,23 @@ function ArticleCard({ article, index }: { article: NewsArticle; index: number }
 }
 
 export default function News() {
+  const [instrumentTab, setInstrumentTab] = useState<string>("all");
   const [currencyTab, setCurrencyTab] = useState<string>("All");
   const [showCalendar, setShowCalendar] = useState(false);
 
+  const { data: rawSettings } = useSettings();
+  const userInstruments: string[] = (rawSettings as any)?.tradingInstruments ?? [];
+
+  const instrumentsQuery = instrumentTab !== "all" ? instrumentTab : undefined;
+
   const { data: articles = [], isLoading, refetch, isFetching } = useQuery<NewsArticle[]>({
-    queryKey: ["/api/news/forex"],
+    queryKey: ["/api/news/forex", instrumentsQuery],
+    queryFn: () => {
+      const url = instrumentsQuery
+        ? `/api/news/forex?instruments=${instrumentsQuery}`
+        : "/api/news/forex";
+      return apiRequest("GET", url).then(r => r.json());
+    },
     refetchInterval: 5 * 60 * 1000,
   });
 
@@ -204,52 +228,86 @@ export default function News() {
     currencyTab === "All" || a.currencies.includes(currencyTab)
   );
 
+  const isPersonalized = userInstruments.length > 0 && instrumentTab !== "all";
+
   return (
     <AppLayout>
       <div className="flex-1 overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="shrink-0 border-b border-border bg-card/40 px-4 md:px-6 py-3">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <h1 className="text-lg md:text-xl font-bold flex items-center gap-2">
-                <Newspaper className="w-5 h-5 text-primary" />
-                Live Forex News
-              </h1>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                {isLoading ? "Loading..." : `${(articles as any[]).length} articles · AI sentiment analysis`}
-              </p>
+        <div className="shrink-0 border-b border-border bg-card/40">
+          <div className="px-4 md:px-6 pt-3 pb-0">
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <div>
+                <h1 className="text-lg md:text-xl font-bold flex items-center gap-2">
+                  <Newspaper className="w-5 h-5 text-primary" />
+                  Market News
+                  {isPersonalized && (
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/25 flex items-center gap-1">
+                      <Sparkles className="w-2.5 h-2.5" /> Personalized
+                    </span>
+                  )}
+                </h1>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  {isLoading ? "Loading..." : `${(articles as any[]).length} articles · AI sentiment analysis`}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setShowCalendar(c => !c)}
+                  className={cn("flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border transition-colors",
+                    showCalendar ? "bg-primary text-primary-foreground border-primary" : "bg-muted/50 text-muted-foreground border-border hover:text-foreground"
+                  )}
+                  data-testid="toggle-calendar-btn"
+                >
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Calendar</span>
+                </button>
+                <button
+                  onClick={() => refetch()}
+                  disabled={isFetching}
+                  className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-muted/50 border border-border text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+                  data-testid="refresh-news-btn"
+                >
+                  <RefreshCw className={cn("w-3.5 h-3.5", isFetching && "animate-spin")} />
+                  <span className="hidden sm:inline">Refresh</span>
+                </button>
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setShowCalendar(c => !c)}
-                className={cn("flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border transition-colors",
-                  showCalendar ? "bg-primary text-primary-foreground border-primary" : "bg-muted/50 text-muted-foreground border-border hover:text-foreground"
-                )}
-                data-testid="toggle-calendar-btn"
-              >
-                <Calendar className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Calendar</span>
-              </button>
-              <button
-                onClick={() => refetch()}
-                disabled={isFetching}
-                className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-muted/50 border border-border text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
-                data-testid="refresh-news-btn"
-              >
-                <RefreshCw className={cn("w-3.5 h-3.5", isFetching && "animate-spin")} />
-                <span className="hidden sm:inline">Refresh</span>
-              </button>
+
+            {/* Instrument tabs — underline style */}
+            <div className="flex overflow-x-auto scrollbar-hide gap-0 border-b border-border/0 -mb-px">
+              {INSTRUMENT_TABS.map(tab => {
+                const isMyInstrument = tab.id !== "all" && userInstruments.includes(tab.id);
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => setInstrumentTab(tab.id)}
+                    className={cn(
+                      "shrink-0 px-3 py-2 text-[11px] font-semibold whitespace-nowrap border-b-2 transition-all flex items-center gap-1",
+                      instrumentTab === tab.id
+                        ? "border-primary text-primary"
+                        : "border-transparent text-muted-foreground hover:text-foreground"
+                    )}
+                    data-testid={`instrument-tab-${tab.id}`}
+                  >
+                    {tab.label}
+                    {isMyInstrument && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-primary" title="You trade this" />
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           {/* Currency tabs */}
-          <div className="flex gap-1 mt-3 overflow-x-auto pb-0.5 scrollbar-none">
+          <div className="flex gap-1 px-4 md:px-6 py-2 overflow-x-auto scrollbar-none">
             {CURRENCY_TABS.map(tab => (
               <button
                 key={tab}
                 onClick={() => setCurrencyTab(tab)}
                 className={cn(
-                  "shrink-0 px-3 py-1 rounded-lg text-xs font-medium transition-colors",
+                  "shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-medium transition-colors",
                   currencyTab === tab
                     ? "bg-primary text-primary-foreground"
                     : "bg-muted/40 text-muted-foreground hover:text-foreground"
@@ -280,16 +338,22 @@ export default function News() {
               <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
                 <Newspaper className="w-10 h-10 mb-3 opacity-30" />
                 <p className="text-sm font-medium">
-                  {currencyTab !== "All" ? `No ${currencyTab} news right now` : "No articles available"}
+                  {instrumentTab !== "all"
+                    ? `No ${instrumentTab} news right now`
+                    : currencyTab !== "All"
+                    ? `No ${currencyTab} news right now`
+                    : "No articles available"}
                 </p>
-                <p className="text-xs mt-1 opacity-60">Try refreshing or switching currency filter</p>
+                <p className="text-xs mt-1 opacity-60">Try refreshing or switching the filter</p>
               </div>
             ) : (
               <>
                 <div className="flex items-center justify-between pb-1">
                   <p className="text-xs text-muted-foreground font-medium">{filtered.length} articles</p>
-                  {currencyTab !== "All" && (
-                    <span className="text-xs text-primary font-semibold">{currencyTab} filter active</span>
+                  {(instrumentTab !== "all" || currencyTab !== "All") && (
+                    <span className="text-xs text-primary font-semibold capitalize">
+                      {instrumentTab !== "all" ? instrumentTab : currencyTab} filter active
+                    </span>
                   )}
                 </div>
                 {filtered.map((article, i) => (
