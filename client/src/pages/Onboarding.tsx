@@ -553,7 +553,14 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
                             {showBrokerKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                           </button>
                         </div>
-                        <p className="text-[10px] text-muted-foreground">Get at <span className="text-primary font-medium">fxtrade.oanda.com → Manage API Access</span></p>
+                        <p className="text-[10px] text-muted-foreground">
+                          Get at{" "}
+                          <a href="https://fxtrade.oanda.com/account/login" target="_blank" rel="noopener noreferrer" className="text-primary font-medium hover:underline">fxtrade.oanda.com → Manage API Access</a>
+                        </p>
+                        <p className="text-[10px] text-muted-foreground mt-0.5">
+                          No account yet?{" "}
+                          <a href="https://www.oanda.com/register/" target="_blank" rel="noopener noreferrer" className="text-cyan-400 font-medium hover:underline">Create a free practice account →</a>
+                        </p>
                       </div>
                     </motion.div>
                   )}

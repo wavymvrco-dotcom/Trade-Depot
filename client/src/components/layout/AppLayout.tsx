@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { TopBar } from "./TopBar";
 import { KeyboardShortcuts } from "../terminal/KeyboardShortcuts";
-import { useNotifications, useMarkAllRead, useAlerts } from "@/hooks/useApi";
+import { useNotifications, useMarkAllRead, useAlerts, useSettings } from "@/hooks/useApi";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import {
   Popover, PopoverContent, PopoverTrigger,
@@ -38,6 +38,25 @@ function EmailVerificationBanner() {
         Check your inbox — we sent a verification link to <span className="font-semibold text-amber-300">{u.email}</span>
       </span>
       <button onClick={() => setDismissed(true)} className="text-amber-400/50 hover:text-amber-400 transition-colors text-base leading-none">×</button>
+    </div>
+  );
+}
+
+function BrokerAutoTradeBanner() {
+  const { data: rawSettings } = useSettings();
+  const settings = rawSettings as any;
+  const [dismissed, setDismissed] = useState(false);
+  if (dismissed) return null;
+  if (!settings?.autoTrade || settings?.brokerConnected) return null;
+  return (
+    <div className="flex items-center gap-3 px-4 py-2.5 bg-orange-500/10 border-b border-orange-500/20 text-xs shrink-0">
+      <div className="w-4 h-4 rounded-full bg-orange-500/20 flex items-center justify-center shrink-0">
+        <Zap className="w-2.5 h-2.5 text-orange-400" />
+      </div>
+      <span className="text-orange-300/90 flex-1">
+        <span className="font-semibold text-orange-300">Auto-trade is ON but no live broker is connected</span> — trades are executing in paper mode only. <Link href="/settings" className="underline hover:text-orange-200 transition-colors">Connect a broker in Settings</Link> to trade real funds.
+      </span>
+      <button onClick={() => setDismissed(true)} className="text-orange-400/50 hover:text-orange-400 transition-colors text-base leading-none">×</button>
     </div>
   );
 }
@@ -401,6 +420,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
         <main className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
           <EmailVerificationBanner />
+          <BrokerAutoTradeBanner />
           {children}
         </main>
       </div>

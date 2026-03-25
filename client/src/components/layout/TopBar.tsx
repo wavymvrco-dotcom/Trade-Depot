@@ -136,10 +136,16 @@ export function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
         )}
 
         {/* Auto-trade indicator */}
-        {autoTradeOn && (
-          <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-500/10 border border-green-500/30 text-green-400 text-[10px] font-bold">
+        {autoTradeOn && settings?.brokerConnected && (
+          <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-500/10 border border-green-500/30 text-green-400 text-[10px] font-bold" title="Auto-trade is live — orders go to your connected broker">
             <Zap className="w-3 h-3" />
             AUTO
+          </div>
+        )}
+        {autoTradeOn && !settings?.brokerConnected && (
+          <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-[10px] font-bold" title="Auto-trade is ON but no live broker connected — trades execute in paper mode only. Connect a broker in Settings.">
+            <Zap className="w-3 h-3" />
+            AUTO (DEMO)
           </div>
         )}
 
