@@ -78,7 +78,7 @@ export function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
       </div>
 
       {/* Live Stats */}
-      <div className="flex-1 flex items-center gap-4 md:gap-8 text-xs overflow-x-auto">
+      <div className="flex-1 flex items-center gap-4 md:gap-8 text-xs overflow-hidden">
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex items-center gap-2.5 shrink-0">
           <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center">
             <DollarSign className="w-4 h-4 text-primary" />
