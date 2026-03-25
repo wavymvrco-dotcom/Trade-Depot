@@ -147,6 +147,11 @@ async function checkOpenPositions(prices: Record<string, { bid: number; ask: num
           read: false,
         });
 
+        await sendPushToUser(user.id, {
+          title: `${emoji} ${pos.symbol} Closed — ${reason}`,
+          body: `${pos.type} closed @ ${currentPrice.toFixed(5)} · P&L: ${profit >= 0 ? "+" : ""}$${profit.toFixed(2)}`,
+        }).catch(() => {});
+
         console.log(`[AutoTrade] ${reason} → closed ${pos.symbol} ${pos.type} @ ${currentPrice} | P&L: $${profit} | user#${user.id}`);
       }
     }
