@@ -48,6 +48,7 @@ waitForPort = 5000
 
 [agent]
 mockupState = "FULLSTACK"
+integrations = ["stripe:1.0.0"]
 
 [userenv]
 
@@ -55,3 +56,7 @@ mockupState = "FULLSTACK"
 VAPID_PUBLIC_KEY = "BIqkDyvwO1DZwu4Rw55O_yOElU3BTQwFWQUZKlic1WzqRwVS-AH-z2lkXKAPQMBnM-kZTkC14UF4kXiLTWN6BzU"
 VAPID_PRIVATE_KEY = "7SnHzGqYnhMnCv1C35l9QTDACDq4BM5edLJaYjHYKRo"
 VAPID_EMAIL = "mailto:admin@tradeai.app"
+SMTP_HOST = "smtp.gmail.com"
+SMTP_PORT = "587"
+SMTP_USER = "aitraderhelp101@gmail.com"
+SMTP_FROM = "aitraderhelp101@gmail.com"
