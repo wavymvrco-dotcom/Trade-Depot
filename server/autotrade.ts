@@ -164,13 +164,14 @@ async function pushSignalNotification(userId: string) {
   try {
     const sig = await storage.getPendingSignal(userId);
     if (!sig) return;
-    const dir  = sig.action.includes("BUY") ? "📈 BUY" : "📉 SELL";
-    const conf = sig.confidence ? ` · ${sig.confidence}% confidence` : "";
-    const sl   = sig.stopLoss  ? ` | SL ${sig.stopLoss}` : "";
-    const tp   = sig.takeProfit ? ` | TP ${sig.takeProfit}` : "";
+    const dir     = sig.action.includes("BUY") ? "📈 BUY" : "📉 SELL";
+    const conf    = sig.confidence ? ` · ${sig.confidence}% confidence` : "";
+    const sl      = sig.stopLoss   ? ` | SL ${Number(sig.stopLoss).toFixed(5)}` : "";
+    const tp      = sig.takeProfit ? ` | TP ${Number(sig.takeProfit).toFixed(5)}` : "";
+    const snippet = sig.reasoning  ? `\n${sig.reasoning.substring(0, 90)}…` : "";
     await sendPushToUser(userId, {
-      title: `${dir} Signal — ${sig.symbol}`,
-      body: `Entry ${sig.entryPrice}${sl}${tp}${conf}. Open TradeAI to review.`,
+      title: `${dir} Signal — ${sig.symbol}${conf}`,
+      body:  `Entry ${Number(sig.entryPrice).toFixed(5)}${sl}${tp}${snippet}\nTap to review in TradeAI.`,
     });
   } catch (e: any) {
     console.warn("[Signal Push] Failed:", e.message);
@@ -275,6 +276,19 @@ async function runAutoTradePass() {
             message: `Entered at ${entryPrice}. SL: ${pending.stopLoss ?? "none"} | TP: ${pending.takeProfit ?? "none"}.${brokerNote} ${pending.reasoning.substring(0, 60)}…`,
             read: false,
           });
+
+          // ── Live push notification with full trade detail ──────────────────
+          const dir       = pending.action.includes("BUY") ? "📈" : "📉";
+          const confLabel = pending.confidence ? ` · ${pending.confidence}% confidence` : "";
+          const slLabel   = pending.stopLoss   ? ` | SL ${Number(pending.stopLoss).toFixed(5)}` : "";
+          const tpLabel   = pending.takeProfit ? ` | TP ${Number(pending.takeProfit).toFixed(5)}` : "";
+          const brokerTag = brokerTradeId ? " ✓ OANDA" : settings?.brokerType === "paper" ? " (Paper)" : "";
+          const snippet   = pending.reasoning ? `\n${pending.reasoning.substring(0, 90)}…` : "";
+          await sendPushToUser(user.id, {
+            title: `${dir} EXECUTED — ${pending.action} ${pending.symbol}${confLabel}`,
+            body:  `Entry ${Number(entryPrice).toFixed(5)}${slLabel}${tpLabel} · ${lots} lot${lots !== 1 ? "s" : ""}${brokerTag}${snippet}`,
+          }).catch(() => {});
+
           console.log(`[AutoTrade] Opened ${pending.action} ${pending.symbol} @ ${entryPrice} for user#${user.id}${brokerTradeId ? " [OANDA confirmed]" : ""}`);
         } else {
           await generateAiSignal(user.id);
