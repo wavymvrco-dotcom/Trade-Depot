@@ -5,7 +5,8 @@ import {
   CheckCircle2, XCircle, Loader2, Wifi, Eye, EyeOff,
   PlugZap, Monitor, CandlestickChart, Building2, Server,
   AlertCircle, Bot, LineChart, User, RefreshCw, Radio, BarChart2,
-  Mail, Send, Link2, Copy, Smartphone,
+  Mail, Send, Link2, Copy, Smartphone, History, Sparkles, Zap,
+  Star, TrendingUp, BookOpen, Activity, Crown, ChevronDown, ChevronUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -43,6 +44,173 @@ interface IntegrationStatus {
     openai: AIProviderStatus; anthropic: AIProviderStatus; gemini: AIProviderStatus;
     groq: AIProviderStatus; perplexity: AIProviderStatus;
   };
+}
+
+const CHANGELOG: Array<{
+  version: string;
+  date: string;
+  label?: "new" | "update" | "fix";
+  features: Array<{ icon: React.ElementType; text: string; tag?: string }>;
+}> = [
+  {
+    version: "2.5", date: "Mar 24, 2026", label: "new",
+    features: [
+      { icon: Crown, text: "Admin Panel with full user management, platform stats, trade monitoring, marketplace moderation, and broadcast messaging", tag: "Admin" },
+      { icon: RefreshCw, text: "Refresh Account button — reload all your account data without signing out", tag: "Account" },
+      { icon: History, text: "Update Log (this panel) — see every improvement made to the platform", tag: "New" },
+    ],
+  },
+  {
+    version: "2.4", date: "Mar 23, 2026", label: "new",
+    features: [
+      { icon: Activity, text: "Platform Health Score — rate your entire setup across 8 categories with improvement suggestions for each", tag: "New" },
+      { icon: TrendingUp, text: "Strategy Scorecard — 6-section graded analysis with Capital, Risk, R:R, Exposure, Style Alignment, and AI Instructions scores", tag: "New" },
+    ],
+  },
+  {
+    version: "2.3", date: "Mar 22, 2026", label: "update",
+    features: [
+      { icon: Sparkles, text: "Momentum Forecast now visible on the Active Profile tab — no more hidden away in Strategy Builder", tag: "UX" },
+      { icon: Bot, text: "AI Strategy Analysis updated with recommended alternative strategies and one-click Apply", tag: "AI" },
+    ],
+  },
+  {
+    version: "2.2", date: "Mar 20, 2026", label: "new",
+    features: [
+      { icon: BookOpen, text: "AI Trade Reviews — automatic post-trade analysis with grades (A+ to F), strengths, mistakes, and lessons extracted", tag: "AI" },
+      { icon: Sparkles, text: "AI Weekly Report — personal coach report covering your last 7 days of trading with actionable feedback", tag: "AI" },
+      { icon: Star, text: "AI Knowledge Base — 24 expert lessons seeded into every signal prompt for higher-quality trade calls", tag: "AI" },
+    ],
+  },
+  {
+    version: "2.1", date: "Mar 18, 2026", label: "update",
+    features: [
+      { icon: Smartphone, text: "Push Notifications — real-time alerts on your device via browser push (no app install needed)", tag: "New" },
+      { icon: Mail, text: "Email Notifications — trade alerts and weekly digests via custom SMTP or Gmail", tag: "New" },
+      { icon: Bell, text: "10-minute trade digest — automatic push summary of open positions sent every 10 minutes", tag: "Auto" },
+    ],
+  },
+  {
+    version: "2.0", date: "Mar 15, 2026", label: "new",
+    features: [
+      { icon: Shield, text: "Risk Management Dashboard — daily loss limits, max drawdown tracking, auto-pause when limits are hit", tag: "Risk" },
+      { icon: Zap, text: "Auto-Trade Mode — AI signals execute automatically at high confidence without manual confirmation", tag: "Trading" },
+      { icon: Bot, text: "5 AI Providers — OpenAI, Anthropic Claude, Google Gemini, Groq, and Perplexity all supported", tag: "AI" },
+      { icon: TrendingUp, text: "Strategy Marketplace — publish, discover, and copy community trading strategies", tag: "Social" },
+    ],
+  },
+  {
+    version: "1.5", date: "Mar 10, 2026", label: "update",
+    features: [
+      { icon: BarChart2, text: "Analytics Dashboard — 6-tab deep-dive into your performance, patterns, and psychological trends", tag: "Analytics" },
+      { icon: BookOpen, text: "Trade Journal — log every trade with emotions, notes, and outcome tagging", tag: "Journal" },
+      { icon: Bell, text: "Price Alerts — set alerts on any forex pair or asset, get notified when levels are hit", tag: "Alerts" },
+    ],
+  },
+  {
+    version: "1.0", date: "Mar 5, 2026", label: "new",
+    features: [
+      { icon: LineChart, text: "Trading Terminal with live charts, order panel, and real-time position tracking", tag: "Core" },
+      { icon: Sparkles, text: "AI Signal Generation powered by ICT/SMC methodology and institutional knowledge", tag: "AI" },
+      { icon: TrendingUp, text: "Strategy Builder — configure your trading profile and get AI momentum forecasts", tag: "Core" },
+    ],
+  },
+];
+
+const LABEL_COLOR: Record<string, string> = {
+  new:    "bg-green-500/20 text-green-400 border-green-500/30",
+  update: "bg-blue-500/20 text-blue-400 border-blue-500/30",
+  fix:    "bg-orange-500/20 text-orange-400 border-orange-500/30",
+};
+
+function ChangelogSection() {
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set(["2.5"]));
+
+  const toggle = (version: string) => {
+    setExpanded(prev => {
+      const next = new Set(prev);
+      next.has(version) ? next.delete(version) : next.add(version);
+      return next;
+    });
+  };
+
+  return (
+    <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.24 }}
+      className="bg-card/50 border border-border rounded-xl overflow-hidden">
+
+      <div className="px-5 py-4 border-b border-border/60 bg-card/30 flex items-center gap-2.5">
+        <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
+          <History className="w-4 h-4 text-primary" />
+        </div>
+        <div>
+          <p className="font-semibold text-sm">Update Log</p>
+          <p className="text-[11px] text-muted-foreground">Full history of platform improvements and new features</p>
+        </div>
+      </div>
+
+      <div className="divide-y divide-border/40">
+        {CHANGELOG.map((entry, idx) => {
+          const isOpen = expanded.has(entry.version);
+          const isLatest = idx === 0;
+          return (
+            <div key={entry.version}>
+              <button
+                onClick={() => toggle(entry.version)}
+                className="w-full px-5 py-3 flex items-center gap-3 hover:bg-muted/10 transition-colors text-left"
+                data-testid={`changelog-toggle-v${entry.version}`}
+              >
+                <div className="flex items-center gap-2 flex-1 min-w-0">
+                  <span className="font-bold text-sm text-foreground">v{entry.version}</span>
+                  {isLatest && (
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-primary/20 text-primary border border-primary/30">
+                      LATEST
+                    </span>
+                  )}
+                  {entry.label && !isLatest && (
+                    <span className={cn("text-[10px] font-bold px-1.5 py-0.5 rounded border", LABEL_COLOR[entry.label])}>
+                      {entry.label.toUpperCase()}
+                    </span>
+                  )}
+                  <span className="text-[11px] text-muted-foreground ml-1">{entry.date}</span>
+                  <span className="text-[11px] text-muted-foreground hidden sm:block">·</span>
+                  <span className="text-[11px] text-muted-foreground hidden sm:block">{entry.features.length} change{entry.features.length !== 1 ? "s" : ""}</span>
+                </div>
+                {isOpen ? <ChevronUp className="w-4 h-4 text-muted-foreground shrink-0" /> : <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" />}
+              </button>
+
+              <AnimatePresence>
+                {isOpen && (
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: "auto", opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.2 }}
+                    className="overflow-hidden"
+                  >
+                    <div className="px-5 pb-4 space-y-2">
+                      {entry.features.map((f, i) => (
+                        <div key={i} className="flex items-start gap-3" data-testid={`changelog-item-${entry.version}-${i}`}>
+                          <div className="w-6 h-6 rounded-md bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+                            <f.icon className="w-3.5 h-3.5 text-primary" />
+                          </div>
+                          <div className="flex-1 min-w-0 flex items-start gap-2 flex-wrap">
+                            {f.tag && (
+                              <span className="text-[10px] font-bold bg-muted/40 text-muted-foreground px-1.5 py-0.5 rounded shrink-0 mt-0.5">{f.tag}</span>
+                            )}
+                            <p className="text-xs text-muted-foreground leading-relaxed">{f.text}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          );
+        })}
+      </div>
+    </motion.div>
+  );
 }
 
 export default function Settings() {
@@ -95,6 +263,19 @@ export default function Settings() {
   const [mt5BridgeUrl, setMt5BridgeUrl] = useState("");
   const [mt5Status, setMt5Status] = useState<TestStatus>("idle");
   const [mt5Msg, setMt5Msg] = useState("");
+
+  // Refresh account
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshed, setRefreshed] = useState(false);
+  const refreshAccount = async () => {
+    setRefreshing(true); setRefreshed(false);
+    await queryClient.invalidateQueries();
+    await refetch();
+    await loadStatus();
+    setRefreshing(false); setRefreshed(true);
+    setTimeout(() => setRefreshed(false), 3000);
+    toast({ title: "Account refreshed", description: "All data has been reloaded from the server.", className: "border-green-500/50" });
+  };
 
   const testMT5 = async () => {
     if (!mt5BridgeUrl.trim()) { setMt5Msg("Enter bridge URL first."); setMt5Status("failed"); return; }
@@ -323,18 +504,54 @@ export default function Settings() {
           <div className="max-w-2xl mx-auto space-y-5 pb-20">
 
             {/* Account card */}
-            <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="bg-card/50 border border-border rounded-xl p-4 flex items-center gap-4">
-              <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center font-bold text-xl text-primary shrink-0">
-                {user?.username?.charAt(0).toUpperCase()}
+            <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="bg-card/50 border border-border rounded-xl p-4 space-y-3">
+              <div className="flex items-center gap-4">
+                <div className="relative shrink-0">
+                  <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center font-bold text-xl text-primary">
+                    {user?.username?.charAt(0).toUpperCase()}
+                  </div>
+                  {(user as any)?.isAdmin && (
+                    <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-amber-500 flex items-center justify-center border-2 border-background">
+                      <Crown className="w-2.5 h-2.5 text-white" />
+                    </div>
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="font-semibold">{user?.username}</p>
+                    {(user as any)?.isAdmin && (
+                      <span className="text-[10px] bg-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded font-bold">ADMIN</span>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">Active session · All data synced</p>
+                </div>
+                <div className="flex items-center gap-1.5 text-xs text-green-400 font-medium shrink-0">
+                  <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
+                  Online
+                </div>
               </div>
-              <div className="flex-1">
-                <p className="font-semibold">{user?.username}</p>
-                <p className="text-xs text-muted-foreground">Active session</p>
-              </div>
-              <div className="flex items-center gap-1.5 text-xs text-green-400 font-medium">
-                <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-                Online
-              </div>
+
+              {/* Refresh account button */}
+              <button
+                onClick={refreshAccount}
+                disabled={refreshing}
+                data-testid="button-refresh-account"
+                className={cn(
+                  "w-full flex items-center justify-center gap-2 rounded-lg border py-2 text-xs font-semibold transition-all duration-200",
+                  refreshed
+                    ? "border-green-500/40 bg-green-500/10 text-green-400"
+                    : "border-border bg-background/50 text-muted-foreground hover:text-foreground hover:bg-muted/30",
+                  refreshing && "opacity-60"
+                )}
+              >
+                {refreshing ? (
+                  <><RefreshCw className="w-3.5 h-3.5 animate-spin" /> Refreshing account…</>
+                ) : refreshed ? (
+                  <><CheckCircle2 className="w-3.5 h-3.5" /> Account refreshed successfully</>
+                ) : (
+                  <><RefreshCw className="w-3.5 h-3.5" /> Refresh Account</>
+                )}
+              </button>
             </motion.div>
 
             {/* ━━━━ INTEGRATIONS ━━━━ */}
@@ -878,6 +1095,12 @@ export default function Settings() {
                   <code className="text-primary block">{'{"token":"YOUR_TV_USERNAME","action":"BUY","symbol":"EURUSD","price":"{{close}}"}'}</code>
                 </div>
               </motion.div>
+            </div>
+
+            {/* ━━━━ UPDATE LOG ━━━━ */}
+            <div>
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3 px-1">Update Log</p>
+              <ChangelogSection />
             </div>
 
             {/* ━━━━ SECURITY ━━━━ */}
