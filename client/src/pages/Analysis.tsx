@@ -6,7 +6,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { cn } from "@/lib/utils";
 import {
   LineChart as ChartIcon, Zap, RefreshCw, TrendingUp, TrendingDown,
-  Minus, ChevronDown, AlertCircle, BookOpen, Copy, Check,
+  Minus, ChevronDown, AlertCircle, BookOpen, Copy, Check, PlusSquare, X,
 } from "lucide-react";
 
 const PAIRS = [
@@ -127,6 +127,8 @@ export default function Analysis() {
   const [aiResult, setAiResult] = useState<{ analysis: string; currentPrice: any; timestamp: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const [activeTab, setActiveTab] = useState<"chart" | "technical">("chart");
+  const [showSecondChart, setShowSecondChart] = useState(false);
+  const [secondSymbol, setSecondSymbol] = useState("GBPUSD");
 
   const analyze = useMutation({
     mutationFn: () => apiRequest("POST", "/api/analysis/ai-read", { symbol, timeframe }).then(r => r.json()),
@@ -232,12 +234,45 @@ export default function Analysis() {
 
         {/* Body: chart + AI panel */}
         <div className="flex-1 overflow-hidden flex flex-col lg:flex-row">
-          {/* Chart area */}
-          <div className="flex-1 bg-[#131722] min-h-[300px] lg:min-h-0">
-            {activeTab === "chart"
-              ? <TradingViewChart symbol={symbol} timeframe={timeframe} />
-              : <TechnicalAnalysisWidget symbol={symbol} timeframe={timeframe} />
-            }
+          {/* Chart column */}
+          <div className="flex-1 flex flex-col min-h-0">
+            {/* Primary chart */}
+            <div className={cn("bg-[#131722]", showSecondChart ? "flex-1 min-h-[200px]" : "flex-1 min-h-[300px] lg:min-h-0")}>
+              {activeTab === "chart"
+                ? <TradingViewChart symbol={symbol} timeframe={timeframe} />
+                : <TechnicalAnalysisWidget symbol={symbol} timeframe={timeframe} />
+              }
+            </div>
+
+            {/* Add Chart strip */}
+            <div className="shrink-0 h-8 bg-card/30 border-y border-border/40 flex items-center px-3 gap-3">
+              {!showSecondChart ? (
+                <button onClick={() => setShowSecondChart(true)} className="text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-1.5 transition-colors" data-testid="analysis-add-chart-btn">
+                  <PlusSquare className="w-3.5 h-3.5" />
+                  Add Chart
+                </button>
+              ) : (
+                <>
+                  <span className="text-[11px] text-muted-foreground flex items-center gap-1.5">
+                    <PlusSquare className="w-3.5 h-3.5 text-primary" />
+                    <select value={secondSymbol} onChange={e => setSecondSymbol(e.target.value)} className="bg-transparent text-[11px] font-mono text-foreground border-none outline-none cursor-pointer">
+                      {PAIRS.map(p => <option key={p} value={p}>{p}</option>)}
+                    </select>
+                  </span>
+                  <button onClick={() => setShowSecondChart(false)} className="ml-auto text-[11px] text-muted-foreground hover:text-destructive flex items-center gap-1 transition-colors" data-testid="analysis-remove-chart-btn">
+                    <X className="w-3 h-3" />
+                    Remove
+                  </button>
+                </>
+              )}
+            </div>
+
+            {/* Second chart */}
+            {showSecondChart && (
+              <div className="flex-1 bg-[#131722] min-h-[200px]">
+                <TradingViewChart symbol={secondSymbol} timeframe={timeframe} />
+              </div>
+            )}
           </div>
 
           {/* AI Analysis Panel */}

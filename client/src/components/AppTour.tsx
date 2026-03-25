@@ -205,12 +205,18 @@ export function AppTour() {
 
   const updateSpotlight = useCallback((s: TourStep) => {
     if (!s.target) { setSpotlight(null); return; }
+    // Cancel any pending timer or animation frame
+    if (rafRef.current) {
+      clearTimeout(rafRef.current as unknown as number);
+      cancelAnimationFrame(rafRef.current);
+    }
     const attempt = (tries: number) => {
       const box = getSpotlight(s.target!);
-      if (box) { setSpotlight(box); return; }
+      if (box && box.width > 1) { setSpotlight(box); return; }
       if (tries > 0) rafRef.current = requestAnimationFrame(() => attempt(tries - 1));
     };
-    attempt(12);
+    // Wait 450ms for AppLayout to remount and any entrance animations to finish
+    rafRef.current = window.setTimeout(() => attempt(20), 450) as unknown as number;
   }, []);
 
   useEffect(() => {
@@ -221,7 +227,26 @@ export function AppTour() {
     updateSpotlight(current);
   }, [step, visible, updateSpotlight, setLocation]);
 
-  useEffect(() => () => { if (rafRef.current) cancelAnimationFrame(rafRef.current); }, []);
+  // Keep spotlight in sync on window resize
+  useEffect(() => {
+    if (!visible) return;
+    const onResize = () => {
+      const cur = STEPS[step];
+      if (cur.target) {
+        const box = getSpotlight(cur.target);
+        if (box && box.width > 1) setSpotlight(box);
+      }
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [visible, step]);
+
+  useEffect(() => () => {
+    if (rafRef.current) {
+      clearTimeout(rafRef.current as unknown as number);
+      cancelAnimationFrame(rafRef.current);
+    }
+  }, []);
 
   const dismiss = () => {
     localStorage.setItem(TOUR_KEY, "true");

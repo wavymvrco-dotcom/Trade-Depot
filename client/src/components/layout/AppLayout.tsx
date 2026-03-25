@@ -6,7 +6,7 @@ import {
   Bot, Bell, HelpCircle, Menu, X, Target, Zap,
   TrendingUp, TrendingDown, CheckCircle2, Clock,
   CalendarDays, BarChart2, BellRing, Check, GraduationCap, BookMarked, Store, Activity, Shield,
-  RefreshCw, LogOut, Crown,
+  RefreshCw, LogOut, Crown, ShoppingCart,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
@@ -329,7 +329,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const mobileNavItems = [
     { icon: LayoutDashboard, label: "Terminal",  path: "/" },
     { icon: LineChart,       label: "Analysis",  path: "/analysis" },
-    { icon: Newspaper,       label: "News",      path: "/news" },
+    { icon: ShoppingCart,    label: "Trade",     path: "/trade" },
     { icon: Bell,            label: "Alerts",    path: "/alerts" },
     { icon: Menu,            label: "More",      path: "__more__" },
   ];
@@ -375,11 +375,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           </motion.div>
 
           <div className="flex flex-col items-center gap-0.5 w-full px-2">
-            {navItems.map((item, idx) => (
-              <motion.div key={item.path} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: idx * 0.03 }} className="w-full">
+            {navItems.map((item) => (
+              <div key={item.path} className="w-full">
                 <Link href={item.path}>
                   <div
-                    data-testid={`nav-link-${item.label.toLowerCase().replace(" ", "-")}`}
+                    data-testid={`nav-link-${item.label.toLowerCase().replace(/ /g, "-")}`}
                     onClick={() => setSidebarOpen(false)}
                     onMouseEnter={(e) => { const r = e.currentTarget.getBoundingClientRect(); setHoverTip({ label: item.label, top: r.top + r.height / 2 }); }}
                     onMouseLeave={() => setHoverTip(null)}
@@ -393,7 +393,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     <item.icon className="w-4.5 h-4.5" style={{ width: "18px", height: "18px" }} />
                   </div>
                 </Link>
-              </motion.div>
+              </div>
             ))}
           </div>
 
