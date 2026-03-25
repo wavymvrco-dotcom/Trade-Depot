@@ -297,6 +297,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [showInstallBanner, setShowInstallBanner] = useState(false);
+  const [hoverTip, setHoverTip] = useState<{ label: string; top: number } | null>(null);
   const { user } = useAuth();
 
   useEffect(() => {
@@ -357,13 +358,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           )}
         </AnimatePresence>
 
-        <motion.aside
-          initial={false}
-          animate={{ x: sidebarOpen ? 0 : "-100%" }}
-          transition={{ duration: 0.22, ease: "easeInOut" }}
+        <aside
           className={cn(
             "w-16 border-r border-border flex flex-col items-center py-3 bg-card/50 backdrop-blur-sm z-50 no-scrollbar",
-            "absolute md:relative md:translate-x-0 h-full overflow-y-auto"
+            "absolute md:relative h-full overflow-y-auto overflow-x-hidden",
+            "transition-transform duration-200 ease-in-out",
+            "md:!translate-x-0",
+            sidebarOpen ? "translate-x-0" : "-translate-x-full"
           )}
         >
           <motion.div
@@ -380,17 +381,16 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   <div
                     data-testid={`nav-link-${item.label.toLowerCase().replace(" ", "-")}`}
                     onClick={() => setSidebarOpen(false)}
+                    onMouseEnter={(e) => { const r = e.currentTarget.getBoundingClientRect(); setHoverTip({ label: item.label, top: r.top + r.height / 2 }); }}
+                    onMouseLeave={() => setHoverTip(null)}
                     className={cn(
-                      "w-full h-10 rounded-lg flex items-center justify-center cursor-pointer transition-all duration-150 hover:bg-muted group relative",
+                      "w-full h-10 rounded-lg flex items-center justify-center cursor-pointer transition-all duration-150 hover:bg-muted",
                       location === item.path
                         ? "bg-primary text-primary-foreground shadow-lg shadow-primary/30"
                         : "text-muted-foreground hover:text-foreground"
                     )}
                   >
                     <item.icon className="w-4.5 h-4.5" style={{ width: "18px", height: "18px" }} />
-                    <span className="absolute left-14 bg-popover text-popover-foreground px-2 py-1 rounded text-xs opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap border border-border pointer-events-none z-50 shadow-lg">
-                      {item.label}
-                    </span>
                   </div>
                 </Link>
               </motion.div>
@@ -407,18 +407,26 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             <NotificationsPanel />
             <button
               onClick={() => setShortcutsOpen(true)}
-              className="w-10 h-10 rounded-md flex items-center justify-center text-muted-foreground hover:bg-muted cursor-pointer relative group transition-colors duration-150"
+              onMouseEnter={(e) => { const r = e.currentTarget.getBoundingClientRect(); setHoverTip({ label: "Keyboard Shortcuts", top: r.top + r.height / 2 }); }}
+              onMouseLeave={() => setHoverTip(null)}
+              className="w-10 h-10 rounded-md flex items-center justify-center text-muted-foreground hover:bg-muted cursor-pointer transition-colors duration-150"
             >
               <HelpCircle className="w-5 h-5" />
-              <span className="absolute left-14 bg-popover text-popover-foreground px-2 py-1 rounded text-xs opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap border border-border pointer-events-none z-50 shadow-lg">
-                Keyboard Shortcuts
-              </span>
             </button>
             <div className="mt-1 pt-1 border-t border-border/50 w-full flex justify-center">
               <UserMenuPopover />
             </div>
           </div>
-        </motion.aside>
+        </aside>
+
+        {hoverTip && (
+          <div
+            className="fixed left-[76px] bg-popover text-popover-foreground px-2 py-1 rounded text-xs whitespace-nowrap border border-border pointer-events-none z-[60] shadow-lg hidden md:block"
+            style={{ top: hoverTip.top, transform: "translateY(-50%)" }}
+          >
+            {hoverTip.label}
+          </div>
+        )}
 
         <main className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
           <UpdateBanner />
