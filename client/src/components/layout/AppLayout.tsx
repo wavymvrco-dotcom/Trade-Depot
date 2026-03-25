@@ -285,6 +285,15 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     ...((user as any)?.isAdmin ? [{ icon: Shield, label: "Admin Panel", path: "/admin" }] : []),
   ];
 
+  // Primary nav items shown in mobile bottom bar
+  const mobileNavItems = [
+    { icon: LayoutDashboard, label: "Terminal",  path: "/" },
+    { icon: LineChart,       label: "Analysis",  path: "/analysis" },
+    { icon: Newspaper,       label: "News",      path: "/news" },
+    { icon: Bell,            label: "Alerts",    path: "/alerts" },
+    { icon: Menu,            label: "More",      path: "__more__" },
+  ];
+
   return (
     <div className="flex h-screen bg-background text-foreground flex-col overflow-hidden">
       <AnimatePresence>
@@ -297,6 +306,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       </AnimatePresence>
       <TopBar onMenuClick={() => setSidebarOpen(!sidebarOpen)} />
 
+      {/* Main content row */}
       <div className="flex flex-1 min-h-0 overflow-x-auto relative">
         <AnimatePresence>
           {sidebarOpen && (
@@ -373,6 +383,37 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           {children}
         </main>
       </div>
+
+      {/* ── Mobile Bottom Navigation Bar (not on terminal which has its own) ─── */}
+      <nav className={cn("md:hidden fixed bottom-0 left-0 right-0 z-50 h-16 bg-card/95 backdrop-blur-xl border-t border-border flex items-stretch", location === "/" && "hidden")}>
+        {mobileNavItems.map(({ icon: Icon, label, path }) => {
+          const isActive = path !== "__more__" && location === path;
+          return (
+            <button
+              key={path}
+              onClick={() => {
+                if (path === "__more__") { setSidebarOpen(o => !o); }
+              }}
+              className={cn("flex-1 flex flex-col items-center justify-center gap-0.5 transition-colors",
+                isActive ? "text-primary" : "text-muted-foreground"
+              )}
+              data-testid={`mobile-bottom-nav-${label.toLowerCase()}`}
+            >
+              {path === "__more__" ? (
+                <>
+                  <Icon className="w-5 h-5" />
+                  <span className="text-[10px] font-medium">More</span>
+                </>
+              ) : (
+                <Link href={path} className="flex flex-col items-center justify-center gap-0.5 w-full h-full">
+                  <Icon className="w-5 h-5" />
+                  <span className="text-[10px] font-medium">{label}</span>
+                </Link>
+              )}
+            </button>
+          );
+        })}
+      </nav>
 
       <KeyboardShortcuts open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
       <AppTour />

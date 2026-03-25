@@ -5,13 +5,14 @@ import { storage } from "./storage";
 import { generateAiSignal, getMarketPrices } from "./ai-engine";
 import { fetchLivePrices, verifyPolygonConnection, getMarketDataStatus } from "./marketdata";
 import { fetchEconomicCalendar } from "./calendar";
-import { getOandaAccountId } from "./brokers/oanda";
-import { testMT5Bridge, placeMT5Order } from "./brokers/mt5";
+import { getOandaAccountId, placeOandaOrder, closeOandaTrade } from "./brokers/oanda";
+import { testMT5Bridge, placeMT5Order, closeMT5Trade } from "./brokers/mt5";
 import { runBacktest, fetchCandlesForAI } from "./backtest";
 import { sendEmail, verifySmtp, tradeAlertHtml } from "./email";
 import { insertStrategySchema, insertPositionSchema, insertUserSchema, insertPriceAlertSchema, insertNotificationSchema, insertTradeJournalSchema, insertMarketplaceSchema } from "@shared/schema";
 import { generateTradeReview, getAllKnowledge, getTradeReviews, getTradeReviewByPosition, generateWeeklyReport } from "./ai-knowledge";
 import { getRiskDashboard, getRiskLimits, updateRiskLimits, resumeTrading } from "./risk";
+import { getForexNews } from "./news";
 import { saveSubscription, removeSubscription, sendPushToUser } from "./push";
 import { z } from "zod";
 
@@ -772,8 +773,48 @@ Respond ONLY with this JSON:
       const signal = await storage.updateSignalStatus(id, "executed");
       if (!signal) return res.status(404).json({ message: "Signal not found" });
 
-      // Create a position from the executed signal
       const isBuy = signal.action.includes("BUY");
+      const tradeType = isBuy ? "BUY" : "SELL";
+
+      // ── Attempt real broker execution ─────────────────────────────────────
+      let brokerTradeId: string | null = null;
+      let brokerNote = "demo";
+      try {
+        const userSettings = await storage.getUserSettings(userId).catch(() => null);
+        const brokerType = userSettings?.brokerType ?? "demo";
+
+        if (brokerType === "oanda" && userSettings?.brokerApiKey && userSettings?.brokerAccountId) {
+          brokerTradeId = await placeOandaOrder(
+            userSettings.brokerApiKey,
+            userSettings.brokerAccountId,
+            signal.symbol,
+            tradeType,
+            signal.size ?? 0.1,
+            signal.stopLoss ?? null,
+            signal.takeProfit ?? null
+          );
+          brokerNote = brokerTradeId ? `oanda:${brokerTradeId}` : "oanda_failed";
+          if (brokerTradeId) console.log(`[Execution] OANDA trade placed: ${brokerTradeId}`);
+          else console.warn(`[Execution] OANDA order failed — position saved locally only`);
+
+        } else if (brokerType === "mql5" && userSettings?.brokerServer) {
+          brokerTradeId = await placeMT5Order(
+            userSettings.brokerServer,
+            signal.symbol,
+            tradeType,
+            signal.size ?? 0.1,
+            signal.stopLoss ?? null,
+            signal.takeProfit ?? null
+          );
+          brokerNote = brokerTradeId ? `mt5:${brokerTradeId}` : "mt5_failed";
+          if (brokerTradeId) console.log(`[Execution] MT5 trade placed: ticket ${brokerTradeId}`);
+          else console.warn(`[Execution] MT5 order failed — position saved locally only`);
+        }
+      } catch (brokerErr: any) {
+        console.error(`[Execution] Broker error: ${brokerErr.message}`);
+      }
+
+      // ── Always save position locally for tracking ─────────────────────────
       const position = await storage.createPosition({
         userId,
         symbol: signal.symbol,
@@ -786,9 +827,10 @@ Respond ONLY with this JSON:
         profit: 0,
         status: "open",
         aiSignal: true,
+        brokerTradeId,
       });
 
-      res.json({ signal, position });
+      res.json({ signal, position, brokerNote });
     } catch (e: any) {
       res.status(500).json({ message: e.message });
     }
@@ -892,6 +934,26 @@ Respond ONLY with this JSON:
       const { id } = req.params;
       const { closePrice, profit } = req.body;
       const userId = (req.session as any)?.userId || DEMO_USER_ID;
+
+      // ── Attempt real broker close if trade ID is stored ───────────────────
+      try {
+        const openPositions = await storage.getOpenPositions(userId);
+        const openPos = openPositions.find((p: any) => p.id === id);
+        if (openPos?.brokerTradeId) {
+          const userSettings = await storage.getUserSettings(userId).catch(() => null);
+          const brokerType = userSettings?.brokerType ?? "demo";
+          if (brokerType === "oanda" && userSettings?.brokerApiKey && userSettings?.brokerAccountId && openPos.brokerTradeId.startsWith("")) {
+            const tid = openPos.brokerTradeId.replace(/^oanda:/, "");
+            await closeOandaTrade(userSettings.brokerApiKey, userSettings.brokerAccountId, tid);
+          } else if (brokerType === "mql5" && userSettings?.brokerServer) {
+            const ticket = openPos.brokerTradeId.replace(/^mt5:/, "");
+            await closeMT5Trade(userSettings.brokerServer, ticket);
+          }
+        }
+      } catch (brokerErr: any) {
+        console.error(`[Close] Broker close error: ${brokerErr.message}`);
+      }
+
       const position = await storage.closePosition(id, closePrice, profit);
       if (!position) return res.status(404).json({ message: "Position not found" });
       res.json(position);
@@ -2241,6 +2303,135 @@ Respond ONLY with this JSON:
       const userId = (req.session as any)?.userId || DEMO_USER_ID;
       await resumeTrading(userId);
       res.json({ ok: true });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  // ─── Forex News ────────────────────────────────────────────────────────────
+  app.get("/api/news/forex", async (_req: Request, res: Response) => {
+    try {
+      const articles = await getForexNews();
+      res.json(articles);
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  app.post("/api/news/sentiment", async (req: Request, res: Response) => {
+    try {
+      const { title, summary, currencies } = req.body;
+      if (!title) return res.status(400).json({ message: "title required" });
+      const userId = (req.session as any)?.userId || DEMO_USER_ID;
+      const userSettings = await storage.getUserSettings(userId).catch(() => null);
+      const provider = userSettings?.selectedAiProvider || "none";
+      const apiKey = provider === "openai" ? userSettings?.openaiApiKey
+        : provider === "anthropic" ? userSettings?.anthropicApiKey
+        : provider === "gemini" ? userSettings?.geminiApiKey
+        : provider === "groq" ? userSettings?.groqApiKey
+        : provider === "perplexity" ? userSettings?.perplexityApiKey
+        : null;
+
+      if (!apiKey) return res.json({ sentiment: "neutral", score: 0, impact: "Watch closely.", pairs: [] });
+
+      const { callAiProvider } = await import("./ai-engine");
+      const prompt = `You are a professional forex market analyst. Analyze this news headline and summary for its forex market impact.
+
+Title: "${title}"
+Summary: "${summary}"
+Currencies mentioned: ${(currencies || []).join(", ")}
+
+Respond in JSON only (no markdown):
+{
+  "sentiment": "bullish" | "bearish" | "neutral",
+  "score": <number from -100 to +100, negative=bearish, positive=bullish>,
+  "impact": "<1–2 sentence explanation of market impact>",
+  "pairs": ["<most affected pair like EURUSD>", "<second pair if relevant>"],
+  "urgency": "high" | "medium" | "low"
+}`;
+
+      const raw = await callAiProvider(provider, userSettings || {}, prompt);
+      const jsonMatch = /\{[\s\S]*\}/.exec(raw);
+      const result = jsonMatch ? JSON.parse(jsonMatch[0]) : { sentiment: "neutral", score: 0, impact: raw, pairs: [], urgency: "low" };
+      res.json(result);
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  // ─── AI Chart / Market Analysis ─────────────────────────────────────────────
+  app.post("/api/analysis/ai-read", async (req: Request, res: Response) => {
+    try {
+      const { symbol, timeframe } = req.body;
+      if (!symbol) return res.status(400).json({ message: "symbol required" });
+      const userId = (req.session as any)?.userId || DEMO_USER_ID;
+      const userSettings = await storage.getUserSettings(userId).catch(() => null);
+      const provider = userSettings?.selectedAiProvider || "none";
+      const apiKey = provider === "openai" ? userSettings?.openaiApiKey
+        : provider === "anthropic" ? userSettings?.anthropicApiKey
+        : provider === "gemini" ? userSettings?.geminiApiKey
+        : provider === "groq" ? userSettings?.groqApiKey
+        : provider === "perplexity" ? userSettings?.perplexityApiKey
+        : null;
+
+      if (!apiKey || provider === "none") {
+        return res.status(400).json({ message: "No AI provider configured. Connect one in Settings." });
+      }
+
+      // Get current price data for context
+      const prices = await getMarketPrices().catch(() => ({}));
+      const currentPrice = (prices as any)?.[symbol]?.price || (prices as any)?.[symbol] || null;
+
+      // Fetch candle data if available
+      let candleContext = "";
+      try {
+        const candles = await fetchCandlesForAI(symbol, 24);
+        if (candles && candles.length > 0) {
+          const recent = candles.slice(-10);
+          const highs = recent.map((c: any) => c.high ?? c.h ?? 0).filter(Boolean);
+          const lows = recent.map((c: any) => c.low ?? c.l ?? 0).filter(Boolean);
+          const closes = recent.map((c: any) => c.close ?? c.c ?? 0).filter(Boolean);
+          if (highs.length > 0) {
+            candleContext = `\nRecent price data (${timeframe || "H1"}, last ${recent.length} candles):
+- High range: ${Math.min(...highs).toFixed(5)} – ${Math.max(...highs).toFixed(5)}
+- Low range: ${Math.min(...lows).toFixed(5)} – ${Math.max(...lows).toFixed(5)}
+- Most recent close: ${closes[closes.length - 1]?.toFixed(5) ?? "N/A"}
+- Current price: ${currentPrice ? String(currentPrice).slice(0, 10) : "N/A"}`;
+          }
+        }
+      } catch {}
+
+      const strategy = await storage.getActiveStrategy(userId).catch(() => null);
+      const strategyContext = strategy ? `\nTrader profile: ${strategy.style ?? "unset"} style, ${strategy.pairs?.join(", ") ?? "mixed"} pairs, ${strategy.session ?? "any"} session.` : "";
+
+      const { callAiProvider } = await import("./ai-engine");
+      const prompt = `You are a professional forex analyst with 15 years of institutional trading experience. Provide a comprehensive market analysis for ${symbol} on the ${timeframe || "H1"} timeframe.
+${candleContext}${strategyContext}
+
+Your analysis MUST include ALL of the following sections. Be specific with exact price levels where possible.
+
+## Market Bias
+State your directional bias (Bullish / Bearish / Neutral) and why. One clear paragraph.
+
+## Key Price Levels
+List 2–3 support levels and 2–3 resistance levels with specific prices. Format as a bullet list.
+
+## Pattern Detection
+Identify any chart patterns, candlestick formations, order blocks, fair value gaps, or structural levels visible. Be specific.
+
+## Trade Setup
+If a valid setup exists: entry zone, stop loss level, take profit target, R:R ratio. If no setup: explain what to wait for.
+
+## Risk & Catalysts
+List upcoming macro events or risks that could affect this pair in the next 24–48 hours.
+
+## Confidence
+Rate your analysis confidence: High / Medium / Low, and explain briefly why.
+
+Keep the full analysis under 600 words. Be direct and actionable — this trader will use your analysis to decide whether to take a trade.`;
+
+      const analysis = await callAiProvider(provider, userSettings || {}, prompt);
+      res.json({ symbol, timeframe: timeframe || "H1", analysis, currentPrice, timestamp: new Date().toISOString() });
     } catch (e: any) {
       res.status(500).json({ message: e.message });
     }
