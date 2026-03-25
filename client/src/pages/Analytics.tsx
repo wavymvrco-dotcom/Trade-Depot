@@ -623,8 +623,8 @@ function SessionHeatmap({ history }: { history: Position[] }) {
 }
 
 function BacktestPanel({ strategy }: { strategy: Strategy | null | undefined }) {
-  const { settings } = useSettings();
-  const liveBalance = parseFloat(String(settings?.brokerBalance ?? 0)) || (strategy as any)?.accountSize || 10000;
+  const { data: settings } = useSettings();
+  const liveBalance = parseFloat(String((settings as any)?.brokerBalance ?? 0)) || (strategy as any)?.accountSize || 10000;
 
   const [params, setParams] = useState({
     winRate: 55, riskPercent: strategy?.riskPercent || 2,
@@ -1027,8 +1027,8 @@ function RiskDashboard() {
       <div className="grid grid-cols-2 gap-3">
         <div className="bg-card/40 border border-border rounded-xl p-4">
           <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">Account Balance</p>
-          <p className="text-xl font-bold">${(dash?.balance ?? startingBalance).toFixed(2)}</p>
-          <p className="text-xs text-muted-foreground mt-0.5">Starting: ${(dash?.startingBalance ?? startingBalance).toLocaleString()}</p>
+          <p className="text-xl font-bold">${(dash?.balance ?? dash?.startingBalance ?? 10000).toFixed(2)}</p>
+          <p className="text-xs text-muted-foreground mt-0.5">Starting: ${(dash?.startingBalance ?? 10000).toLocaleString()}</p>
         </div>
         <div className="bg-card/40 border border-border rounded-xl p-4">
           <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">Open Exposure</p>

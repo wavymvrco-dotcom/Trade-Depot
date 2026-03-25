@@ -95,8 +95,9 @@ function ArticleCard({ article, index }: { article: NewsArticle; index: number }
       title: article.title,
       summary: article.summary,
       currencies: article.currencies,
-    }),
+    }).then(r => r.json()),
     onSuccess: (data: any) => setSentiment(data),
+    onError: () => {},
   });
 
   const timeAgo = (() => {

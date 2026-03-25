@@ -7,7 +7,7 @@ import { fetchLivePrices, verifyPolygonConnection, getMarketDataStatus } from ".
 import { fetchEconomicCalendar } from "./calendar";
 import { getOandaAccountId, placeOandaOrder, closeOandaTrade } from "./brokers/oanda";
 import { testMT5Bridge, placeMT5Order, closeMT5Trade } from "./brokers/mt5";
-import { runBacktest, fetchCandlesForAI } from "./backtest";
+import { fetchCandlesForAI } from "./backtest";
 import { sendEmail, verifySmtp, tradeAlertHtml } from "./email";
 import { insertStrategySchema, insertPositionSchema, insertUserSchema, insertPriceAlertSchema, insertNotificationSchema, insertTradeJournalSchema, insertMarketplaceSchema } from "@shared/schema";
 import { generateTradeReview, getAllKnowledge, getTradeReviews, getTradeReviewByPosition, generateWeeklyReport } from "./ai-knowledge";
@@ -280,10 +280,14 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   });
 
   app.post("/api/signals/generate", async (req: Request, res: Response) => {
-    const userId = (req.session as any)?.userId || DEMO_USER_ID;
-    const { symbol } = req.body;
-    const signal = await generateAiSignal(userId, symbol);
-    res.json(signal);
+    try {
+      const userId = (req.session as any)?.userId || DEMO_USER_ID;
+      const { symbol } = req.body;
+      const signal = await generateAiSignal(userId, symbol);
+      res.json(signal);
+    } catch (e: any) {
+      res.status(500).json({ message: e.message || "Signal generation failed" });
+    }
   });
 
   // ── Strategy momentum forecast ──────────────────────────────────────────────
@@ -410,20 +414,20 @@ Respond ONLY with this JSON:
       type Status = "excellent" | "good" | "fair" | "poor" | "critical";
       type Section = { key: string; name: string; score: number; grade: Grade; status: Status; summary: string; improvements: string[] };
 
-      function toGrade(score: number): Grade {
+      const toGrade = (score: number): Grade => {
         if (score >= 88) return "A";
         if (score >= 74) return "B";
         if (score >= 58) return "C";
         if (score >= 40) return "D";
         return "F";
-      }
-      function toStatus(score: number): Status {
+      };
+      const toStatus = (score: number): Status => {
         if (score >= 88) return "excellent";
         if (score >= 74) return "good";
         if (score >= 58) return "fair";
         if (score >= 40) return "poor";
         return "critical";
-      }
+      };
 
       const STYLE_MIN_ACCOUNT: Record<string, number> = { scalp: 1000, day: 2000, swing: 500, position: 5000 };
       const STYLE_EXPECTED_RR: Record<string, number>  = { scalp: 1.5, day: 2.0, swing: 2.5, position: 3.0 };
@@ -1043,12 +1047,10 @@ Respond ONLY with this JSON:
         stats: Record<string, string | number>;
       };
 
-      function gradeFromScore(s: number): "A" | "B" | "C" | "D" | "F" {
-        return s >= 88 ? "A" : s >= 74 ? "B" : s >= 58 ? "C" : s >= 40 ? "D" : "F";
-      }
-      function statusFromScore(s: number): ScoreSection["status"] {
-        return s >= 88 ? "excellent" : s >= 74 ? "good" : s >= 58 ? "fair" : s >= 40 ? "poor" : "critical";
-      }
+      const gradeFromScore = (s: number): "A" | "B" | "C" | "D" | "F" =>
+        s >= 88 ? "A" : s >= 74 ? "B" : s >= 58 ? "C" : s >= 40 ? "D" : "F";
+      const statusFromScore = (s: number): ScoreSection["status"] =>
+        s >= 88 ? "excellent" : s >= 74 ? "good" : s >= 58 ? "fair" : s >= 40 ? "poor" : "critical";
 
       // ── 1. Trading Performance ──────────────────────────────────────────────
       const closed = closedPositions as any[];
@@ -2016,20 +2018,6 @@ Respond ONLY with this JSON:
     res.send(header + "\n" + rows);
   });
 
-  // ── Backtesting ────────────────────────────────────────────────────────────
-
-  app.post("/api/backtest", async (req: Request, res: Response) => {
-    try {
-      const apiKey = process.env.TWELVE_DATA_API_KEY || "";
-      if (!apiKey) return res.status(400).json({ message: "Twelve Data API key not configured" });
-      const { symbol = "EURUSD", timeframe = "1h", periods = 200, riskPercent = 2,
-        rrRatio = 2, accountSize = 10000, strategy = "trend_follow" } = req.body;
-      const result = await runBacktest({ symbol, timeframe, periods, riskPercent, rrRatio, accountSize, apiKey, strategy });
-      res.json(result);
-    } catch (e: any) {
-      res.status(500).json({ message: e.message });
-    }
-  });
 
   // ── Multi-timeframe candles ────────────────────────────────────────────────
 

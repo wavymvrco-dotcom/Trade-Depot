@@ -129,8 +129,9 @@ export default function Analysis() {
   const [activeTab, setActiveTab] = useState<"chart" | "technical">("chart");
 
   const analyze = useMutation({
-    mutationFn: () => apiRequest("POST", "/api/analysis/ai-read", { symbol, timeframe }),
+    mutationFn: () => apiRequest("POST", "/api/analysis/ai-read", { symbol, timeframe }).then(r => r.json()),
     onSuccess: (data: any) => setAiResult(data),
+    onError: () => {},
   });
 
   const copyAnalysis = useCallback(() => {

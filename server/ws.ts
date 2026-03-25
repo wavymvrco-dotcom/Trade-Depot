@@ -59,7 +59,7 @@ export function setupWebSocket(server: Server): WebSocketServer {
           }])
         );
 
-        for (const client of clients) {
+        for (const client of Array.from(clients)) {
           if (client.ws.readyState !== WebSocket.OPEN) continue;
           const filtered = filterPrices(priceObj, client.symbols);
           if (Object.keys(filtered).length > 0) {

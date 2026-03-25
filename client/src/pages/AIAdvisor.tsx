@@ -201,7 +201,7 @@ function BrainTab() {
     queryFn: () => apiRequest("GET", "/api/ai/knowledge").then(r => r.json()),
   });
 
-  const categories = ["all", ...new Set(knowledge.map((k: any) => k.category))];
+  const categories = ["all", ...Array.from(new Set(knowledge.map((k: any) => k.category)))];
   const filtered = filter === "all" ? knowledge : knowledge.filter((k: any) => k.category === filter);
 
   const expertCount = knowledge.filter((k: any) => k.source === "expert").length;

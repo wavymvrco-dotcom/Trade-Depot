@@ -81,7 +81,7 @@ async function runDigest() {
     const allSubs = await db.select().from(pushSubscriptions);
     if (allSubs.length === 0) return;
 
-    const uniqueUsers = [...new Set(allSubs.map(s => s.userId))];
+    const uniqueUsers = Array.from(new Set(allSubs.map(s => s.userId)));
     const windowStart = new Date(Date.now() - 10 * 60 * 1000);
 
     for (const userId of uniqueUsers) {
@@ -105,7 +105,7 @@ async function runDigest() {
       const plSign = netPL >= 0 ? "+" : "";
       const emoji = netPL >= 0 ? "📈" : "📉";
 
-      const symbolList = [...new Set(recent.map(p => p.symbol))].slice(0, 3).join(", ");
+      const symbolList = Array.from(new Set(recent.map(p => p.symbol))).slice(0, 3).join(", ");
 
       await sendPushToUser(userId, {
         title: `${emoji} 10-min Trade Digest`,

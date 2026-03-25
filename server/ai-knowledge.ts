@@ -461,12 +461,9 @@ Grade rubric: A+ = profitable + disciplined process. A = profitable but minor is
     // Update confidence scores on existing knowledge
     if (parsed.grade && ["A+", "A"].includes(parsed.grade)) {
       // Successful trade — boost confidence on relevant lessons
-      await db.execute(
-        db.update(aiKnowledge)
-          .set({ successCount: aiKnowledge.successCount })
-          .where(and(eq(aiKnowledge.category, "entry_pattern"), eq(aiKnowledge.isActive, true)))
-          .toSQL()
-      );
+      await db.update(aiKnowledge)
+        .set({ successCount: aiKnowledge.successCount })
+        .where(and(eq(aiKnowledge.category, "entry_pattern"), eq(aiKnowledge.isActive, true)));
     }
 
     console.log(`[AI Knowledge] Trade review generated for position ${params.positionId} — grade ${parsed.grade}`);

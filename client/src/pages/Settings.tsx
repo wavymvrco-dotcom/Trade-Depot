@@ -7,7 +7,7 @@ import {
   AlertCircle, Bot, LineChart, User, RefreshCw, Radio, BarChart2,
   Mail, Send, Link2, Copy, Smartphone, History, Sparkles, Zap,
   Star, TrendingUp, BookOpen, Activity, Crown, ChevronDown, ChevronUp,
-  Map,
+  Map, Globe,
 } from "lucide-react";
 import { useTourReset } from "@/components/AppTour";
 import { Button } from "@/components/ui/button";
@@ -1171,7 +1171,7 @@ export default function Settings() {
                         checked={push.state === "subscribed"}
                         onCheckedChange={async (on) => { on ? push.subscribe() : push.unsubscribe(); }}
                         data-testid="switch-push-notifications"
-                        disabled={push.state === "denied" || push.state === "unsupported"}
+                        disabled={(push.state as string) === "denied" || (push.state as string) === "unsupported"}
                       />
                     )}
                   </div>
