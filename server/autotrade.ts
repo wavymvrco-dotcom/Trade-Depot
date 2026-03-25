@@ -146,7 +146,7 @@ async function checkOpenPositions(prices: Record<string, { bid: number; ask: num
           read: false,
         });
 
-        console.log(`[AutoTrade] ${reason} → closed ${pos.symbol} ${pos.type} @ ${currentPrice} | P&L: $${profit} | ${user.username}`);
+        console.log(`[AutoTrade] ${reason} → closed ${pos.symbol} ${pos.type} @ ${currentPrice} | P&L: $${profit} | user#${user.id}`);
       }
     }
   }
@@ -176,12 +176,12 @@ async function runAutoTradePass() {
 
         if (!inSession) {
           if (offHoursBehavior === "pause") {
-            console.log(`[AutoTrade] Off-hours — paused for ${user.username}`);
+            console.log(`[AutoTrade] Off-hours — paused for user#${user.id}`);
             continue;
           }
           if (offHoursBehavior === "alert_only") {
             await generateAiSignal(user.id).catch(() => {});
-            console.log(`[AutoTrade] Off-hours alert-only signal generated for ${user.username}`);
+            console.log(`[AutoTrade] Off-hours alert-only signal generated for user#${user.id}`);
             continue;
           }
           // ai_autonomous: proceed but reduce risk below
@@ -251,10 +251,10 @@ async function runAutoTradePass() {
             message: `Entered at ${entryPrice}. SL: ${pending.stopLoss ?? "none"} | TP: ${pending.takeProfit ?? "none"}.${brokerNote} ${pending.reasoning.substring(0, 60)}…`,
             read: false,
           });
-          console.log(`[AutoTrade] Opened ${pending.action} ${pending.symbol} @ ${entryPrice} for ${user.username}${brokerTradeId ? ` [OANDA #${brokerTradeId}]` : ""}`);
+          console.log(`[AutoTrade] Opened ${pending.action} ${pending.symbol} @ ${entryPrice} for user#${user.id}${brokerTradeId ? " [OANDA confirmed]" : ""}`);
         } else {
           await generateAiSignal(user.id);
-          console.log(`[AutoTrade] New signal generated for ${user.username}`);
+          console.log(`[AutoTrade] New signal generated for user#${user.id}`);
         }
       } catch (e: any) {
         console.warn(`[AutoTrade] Error for user ${user.id}: ${e.message}`);

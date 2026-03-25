@@ -1,5 +1,14 @@
 import nodemailer from "nodemailer";
 
+function escapeHtml(str: string): string {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export interface EmailConfig {
   host: string;
   port: number;
@@ -32,7 +41,6 @@ export async function sendEmail(
       port: cfg.port,
       secure: cfg.port === 465,
       auth: { user: cfg.user, pass: cfg.pass },
-      tls: { rejectUnauthorized: false },
     });
     await transporter.sendMail({ from: `"TradeAI Terminal" <${cfg.from}>`, to, subject, html });
     return { sent: true };
@@ -43,6 +51,8 @@ export async function sendEmail(
 
 export function tradeAlertHtml(title: string, message: string, pl?: number) {
   const color = pl !== undefined ? (pl >= 0 ? "#22c55e" : "#ef4444") : "#00d4ff";
+  const safeTitle = escapeHtml(title);
+  const safeMessage = escapeHtml(message);
   return `
 <!DOCTYPE html><html><body style="margin:0;padding:0;background:#0a0a0f;font-family:Inter,sans-serif;color:#e2e8f0">
 <div style="max-width:480px;margin:32px auto;background:#111827;border:1px solid #1e293b;border-radius:12px;overflow:hidden">
@@ -51,12 +61,12 @@ export function tradeAlertHtml(title: string, message: string, pl?: number) {
       <div style="width:40px;height:40px;background:${color}20;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px">📊</div>
       <div>
         <div style="font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px">TradeAI Terminal</div>
-        <div style="font-size:18px;font-weight:700;color:#f1f5f9">${title}</div>
+        <div style="font-size:18px;font-weight:700;color:#f1f5f9">${safeTitle}</div>
       </div>
     </div>
   </div>
   <div style="padding:24px 28px">
-    <p style="margin:0;color:#94a3b8;line-height:1.6">${message}</p>
+    <p style="margin:0;color:#94a3b8;line-height:1.6">${safeMessage}</p>
     ${pl !== undefined ? `
     <div style="margin-top:20px;padding:14px 16px;background:${pl >= 0 ? "#22c55e" : "#ef4444"}15;border:1px solid ${pl >= 0 ? "#22c55e" : "#ef4444"}30;border-radius:8px">
       <div style="font-size:11px;color:#64748b;margin-bottom:4px">P&L</div>
@@ -77,7 +87,6 @@ export async function verifySmtp(settings: Record<string, any>): Promise<{ ok: b
     const transporter = nodemailer.createTransport({
       host: cfg.host, port: cfg.port, secure: cfg.port === 465,
       auth: { user: cfg.user, pass: cfg.pass },
-      tls: { rejectUnauthorized: false },
     });
     await transporter.verify();
     return { ok: true, message: `Connected to ${cfg.host}:${cfg.port}` };

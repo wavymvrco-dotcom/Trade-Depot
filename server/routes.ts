@@ -93,7 +93,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     <div style="font-size:20px;font-weight:700;color:#f1f5f9">Verify your email</div>
   </div>
   <div style="padding:28px 32px">
-    <p style="margin:0 0 20px;color:#94a3b8;line-height:1.6">Welcome, ${user.username}! Click the button below to verify your email address and unlock email notifications for trade alerts.</p>
+    <p style="margin:0 0 20px;color:#94a3b8;line-height:1.6">Welcome, ${user.username.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}! Click the button below to verify your email address and unlock email notifications for trade alerts.</p>
     <a href="${verifyUrl}" style="display:inline-block;background:#00d4ff;color:#000;font-weight:700;font-size:14px;padding:12px 28px;border-radius:8px;text-decoration:none;">Verify Email</a>
   </div>
 </div></body></html>`;
@@ -141,7 +141,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     <div style="font-size:20px;font-weight:700;color:#f1f5f9">Reset your password</div>
   </div>
   <div style="padding:28px 32px">
-    <p style="margin:0 0 20px;color:#94a3b8;line-height:1.6">Hi ${user.username}, we received a request to reset your TradeAI Terminal password. Click the button below to set a new password. This link expires in 1 hour.</p>
+    <p style="margin:0 0 20px;color:#94a3b8;line-height:1.6">Hi ${user.username.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}, we received a request to reset your TradeAI Terminal password. Click the button below to set a new password. This link expires in 1 hour.</p>
     <a href="${resetUrl}" style="display:inline-block;background:#00d4ff;color:#000;font-weight:700;font-size:14px;padding:12px 28px;border-radius:8px;text-decoration:none;">Reset Password</a>
     <p style="margin:20px 0 0;font-size:11px;color:#475569;">If you didn't request a password reset, you can safely ignore this email. Your account remains secure.</p>
   </div>
@@ -1006,7 +1006,7 @@ Respond ONLY with this JSON:
             signal.takeProfit ?? null
           );
           brokerNote = brokerTradeId ? `oanda:${brokerTradeId}` : "oanda_failed";
-          if (brokerTradeId) console.log(`[Execution] OANDA trade placed: ${brokerTradeId}`);
+          if (brokerTradeId) console.log(`[Execution] OANDA trade placed successfully`);
           else console.warn(`[Execution] OANDA order failed — position saved locally only`);
 
         } else if (brokerType === "mql5" && userSettings?.brokerServer) {
@@ -1019,7 +1019,7 @@ Respond ONLY with this JSON:
             signal.takeProfit ?? null
           );
           brokerNote = brokerTradeId ? `mt5:${brokerTradeId}` : "mt5_failed";
-          if (brokerTradeId) console.log(`[Execution] MT5 trade placed: ticket ${brokerTradeId}`);
+          if (brokerTradeId) console.log(`[Execution] MT5 trade placed successfully`);
           else console.warn(`[Execution] MT5 order failed — position saved locally only`);
         }
       } catch (brokerErr: any) {

@@ -67,11 +67,17 @@ function isRelevant(text: string): boolean {
   return !IRRELEVANT_PATTERNS.some(re => re.test(text));
 }
 
+const RSS_TAG_PATTERNS: Record<string, [RegExp, RegExp]> = {
+  title:       [/<title[^>]*><!\[CDATA\[([\s\S]*?)\]\]><\/title>/i,       /<title[^>]*>([\s\S]*?)<\/title>/i],
+  link:        [/<link[^>]*><!\[CDATA\[([\s\S]*?)\]\]><\/link>/i,         /<link[^>]*>([\s\S]*?)<\/link>/i],
+  guid:        [/<guid[^>]*><!\[CDATA\[([\s\S]*?)\]\]><\/guid>/i,         /<guid[^>]*>([\s\S]*?)<\/guid>/i],
+  description: [/<description[^>]*><!\[CDATA\[([\s\S]*?)\]\]><\/description>/i, /<description[^>]*>([\s\S]*?)<\/description>/i],
+  pubDate:     [/<pubDate[^>]*><!\[CDATA\[([\s\S]*?)\]\]><\/pubDate>/i,   /<pubDate[^>]*>([\s\S]*?)<\/pubDate>/i],
+};
+
 function extractText(xml: string, tag: string): string {
-  const patterns = [
-    new RegExp(`<${tag}[^>]*><!\\[CDATA\\[([\\s\\S]*?)\\]\\]></${tag}>`, "i"),
-    new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, "i"),
-  ];
+  const patterns = RSS_TAG_PATTERNS[tag];
+  if (!patterns) return "";
   for (const re of patterns) {
     const m = re.exec(xml);
     if (m?.[1]) return m[1].replace(/<[^>]*>/g, "").replace(/&[a-z#0-9]+;/g, c => ({
