@@ -62,6 +62,7 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
   const [aiMsg, setAiMsg] = useState("");
   const [aiModel, setAiModel] = useState("");
   const [aiSkipped, setAiSkipped] = useState(false);
+  const [showAiInfo, setShowAiInfo] = useState(false);
 
   // ── Broker state ──────────────────────────────────────────────────
   const [brokerType, setBrokerType] = useState("demo");
@@ -384,7 +385,67 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
               <motion.div key="s2" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} className="space-y-4">
                 <div>
                   <h2 className="text-2xl font-bold">Connect Your AI Provider</h2>
-                  <p className="text-muted-foreground text-sm mt-1">A live API connection test is made to verify your key. You can add more providers later in Settings.</p>
+                  <p className="text-muted-foreground text-sm mt-1">This is the brain behind your signals. The AI reads live prices, your strategy, and your trading history to generate high-confidence entries.</p>
+                </div>
+
+                {/* Why it matters */}
+                <div className="bg-primary/5 border border-primary/20 rounded-xl px-4 py-3 space-y-2">
+                  <p className="text-xs font-semibold text-primary uppercase tracking-wider">Why connect an AI?</p>
+                  <ul className="space-y-1.5">
+                    {[
+                      "Get real-time trade signals with entry, stop-loss, and take-profit levels",
+                      "AI grades every trade you close — A+ to F — so you improve faster",
+                      "Signals are built on ICT & Smart Money Concepts, not generic indicators",
+                      "Your AI learns from your past trades over time and gets sharper",
+                    ].map(point => (
+                      <li key={point} className="flex items-start gap-2 text-xs text-muted-foreground">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
+                        {point}
+                      </li>
+                    ))}
+                  </ul>
+                  <button
+                    onClick={() => setShowAiInfo(p => !p)}
+                    data-testid="button-ai-info"
+                    className="flex items-center gap-1.5 text-xs text-primary hover:text-primary/80 font-medium transition-colors mt-1"
+                  >
+                    <Info className="w-3.5 h-3.5" />
+                    {showAiInfo ? "Hide explanation" : "What's an API key? Read more →"}
+                  </button>
+                  <AnimatePresence>
+                    {showAiInfo && (
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: "auto" }}
+                        exit={{ opacity: 0, height: 0 }}
+                        className="overflow-hidden"
+                      >
+                        <div className="border-t border-primary/10 pt-3 mt-1 space-y-3 text-xs text-muted-foreground leading-relaxed">
+                          <div>
+                            <p className="font-semibold text-foreground mb-1">What is an AI API key?</p>
+                            <p>Think of it like a password that lets TradeAI Terminal talk to an AI service (like ChatGPT or Claude) on your behalf. Without it, the app has no AI brain — it can't generate signals or grade your trades.</p>
+                          </div>
+                          <div>
+                            <p className="font-semibold text-foreground mb-1">Do I pay for it?</p>
+                            <p>You pay the AI provider directly — not us. Most have free tiers to start. <span className="text-foreground font-medium">Groq is completely free</span> and works great for beginners. OpenAI and Anthropic charge small amounts per use (usually cents per signal).</p>
+                          </div>
+                          <div>
+                            <p className="font-semibold text-foreground mb-1">How do I get one?</p>
+                            <ol className="space-y-1 list-decimal list-inside">
+                              <li>Pick a provider below (Groq is free — good starting point)</li>
+                              <li>Click the link shown after selecting a provider</li>
+                              <li>Create a free account on their site</li>
+                              <li>Copy your API key and paste it here</li>
+                            </ol>
+                          </div>
+                          <div>
+                            <p className="font-semibold text-foreground mb-1">Is it safe?</p>
+                            <p>Yes. Your key is encrypted and stored only on your account. It never leaves our server in plain text and is only used to generate your signals.</p>
+                          </div>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
