@@ -581,6 +581,129 @@ export async function callAiProvider(
   }
 }
 
+// ─── Text/Markdown mode callers (for analysis, not signals) ──────────────────
+
+const ANALYST_SYSTEM = "You are a professional forex analyst with 15 years of institutional trading experience specialising in technical analysis, ICT/SMC, and global macro. Write clear, structured markdown. Use ## headings and bullet points. Never output JSON.";
+
+async function callOpenAIText(apiKey: string, prompt: string): Promise<string> {
+  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "gpt-4o",
+      messages: [{ role: "system", content: ANALYST_SYSTEM }, { role: "user", content: prompt }],
+      temperature: 0.4, max_tokens: 900,
+    }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!res.ok) throw new Error(`OpenAI ${res.status}`);
+  const data = await res.json() as any;
+  return data.choices?.[0]?.message?.content?.trim() || "";
+}
+
+async function callAnthropicText(apiKey: string, prompt: string): Promise<string> {
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({
+      model: "claude-3-5-sonnet-20241022",
+      max_tokens: 900,
+      system: ANALYST_SYSTEM,
+      messages: [{ role: "user", content: prompt }],
+    }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!res.ok) throw new Error(`Anthropic ${res.status}`);
+  const data = await res.json() as any;
+  return data.content?.[0]?.text?.trim() || "";
+}
+
+async function callGeminiText(apiKey: string, prompt: string): Promise<string> {
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.4, maxOutputTokens: 900 },
+        systemInstruction: { parts: [{ text: ANALYST_SYSTEM }] },
+      }),
+      signal: AbortSignal.timeout(30_000),
+    }
+  );
+  if (!res.ok) throw new Error(`Gemini ${res.status}`);
+  const data = await res.json() as any;
+  return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
+}
+
+async function callGroqText(apiKey: string, prompt: string): Promise<string> {
+  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "llama-3.3-70b-versatile",
+      messages: [{ role: "system", content: ANALYST_SYSTEM }, { role: "user", content: prompt }],
+      temperature: 0.4, max_tokens: 900,
+    }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!res.ok) throw new Error(`Groq ${res.status}`);
+  const data = await res.json() as any;
+  return data.choices?.[0]?.message?.content?.trim() || "";
+}
+
+async function callXaiText(apiKey: string, prompt: string): Promise<string> {
+  const res = await fetch("https://api.x.ai/v1/chat/completions", {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "grok-2-latest",
+      messages: [{ role: "system", content: ANALYST_SYSTEM }, { role: "user", content: prompt }],
+      temperature: 0.4, max_tokens: 900,
+    }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!res.ok) throw new Error(`Grok ${res.status}`);
+  const data = await res.json() as any;
+  return data.choices?.[0]?.message?.content?.trim() || "";
+}
+
+async function callPerplexityText(apiKey: string, prompt: string): Promise<string> {
+  const res = await fetch("https://api.perplexity.ai/chat/completions", {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "llama-3.1-sonar-large-128k-online",
+      messages: [{ role: "system", content: ANALYST_SYSTEM }, { role: "user", content: prompt }],
+      temperature: 0.4, max_tokens: 900,
+    }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!res.ok) throw new Error(`Perplexity ${res.status}`);
+  const data = await res.json() as any;
+  return data.choices?.[0]?.message?.content?.trim() || "";
+}
+
+export async function callAiProviderMarkdown(
+  provider: string,
+  settings: Record<string, any>,
+  prompt: string
+): Promise<string> {
+  let text: string;
+  switch (provider) {
+    case "openai":     text = await callOpenAIText(settings.openaiApiKey, prompt); break;
+    case "anthropic":  text = await callAnthropicText(settings.anthropicApiKey, prompt); break;
+    case "gemini":     text = await callGeminiText(settings.geminiApiKey, prompt); break;
+    case "groq":       text = await callGroqText(settings.groqApiKey, prompt); break;
+    case "xai":        text = await callXaiText(settings.xaiApiKey, prompt); break;
+    case "perplexity": text = await callPerplexityText(settings.perplexityApiKey, prompt); break;
+    default:           throw new Error("No AI provider connected");
+  }
+  if (!text || text.trim().length < 20) throw new Error("Empty response from AI provider");
+  return text;
+}
+
 // ─── Validate & sanitize the AI response ─────────────────────────────────────
 
 function validateSignal(

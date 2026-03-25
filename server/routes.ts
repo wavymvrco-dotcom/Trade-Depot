@@ -2634,8 +2634,8 @@ ${d1.length > 0 ? `- Daily trend: ${d1[d1.length - 1]?.close > d1[0]?.close ? "B
       const strategy = await storage.getActiveStrategy(userId).catch(() => null);
       const strategyContext = strategy ? `\nTrader profile: ${strategy.style ?? "unset"} style, risk ${strategy.riskPercent ?? 2}% per trade.` : "";
 
-      const { callAiProvider } = await import("./ai-engine");
-      const prompt = `You are a professional forex analyst with 15 years of institutional trading experience. Provide a comprehensive market analysis for ${symbol} on the ${timeframe || "H1"} timeframe.
+      const { callAiProviderMarkdown } = await import("./ai-engine");
+      const prompt = `Provide a comprehensive market analysis for ${symbol} on the ${timeframe || "H1"} timeframe.
 ${candleContext}${strategyContext}
 
 Your analysis MUST include ALL of the following sections. Be specific with exact price levels where possible.
@@ -2660,7 +2660,7 @@ Rate your analysis confidence: High / Medium / Low, and explain briefly why.
 
 Keep the full analysis under 600 words. Be direct and actionable — this trader will use your analysis to decide whether to take a trade.`;
 
-      const analysis = await callAiProvider(provider, userSettings || {}, prompt);
+      const analysis = await callAiProviderMarkdown(provider, userSettings || {}, prompt);
       res.json({ symbol, timeframe: timeframe || "H1", analysis, currentPrice, timestamp: new Date().toISOString() });
     } catch (e: any) {
       res.status(500).json({ message: e.message });

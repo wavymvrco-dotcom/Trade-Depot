@@ -96,22 +96,50 @@ const TechnicalAnalysisWidget = memo(function TechnicalAnalysisWidget({ symbol, 
   return <div ref={container} className="h-full w-full" />;
 });
 
-function MarkdownRenderer({ text }: { text: string }) {
-  const lines = text.split("\n");
+function analysisToString(raw: any): string {
+  if (typeof raw === "string") return raw;
+  if (!raw || typeof raw !== "object") return String(raw ?? "");
+  const lines: string[] = [];
+  for (const [key, val] of Object.entries(raw)) {
+    lines.push(`## ${key}`);
+    if (typeof val === "string") { lines.push(val); }
+    else if (typeof val === "object" && val !== null) {
+      for (const [k, v] of Object.entries(val)) {
+        if (Array.isArray(v)) {
+          lines.push(`**${k}:**`);
+          v.forEach((item: any) => lines.push(`- ${typeof item === "object" ? Object.values(item).join(" | ") : item}`));
+        } else if (typeof v === "string" || typeof v === "number") {
+          lines.push(`**${k}:** ${v}`);
+        }
+      }
+    }
+    lines.push("");
+  }
+  return lines.join("\n");
+}
+
+function MarkdownRenderer({ text }: { text: any }) {
+  const lines = analysisToString(text).split("\n");
   return (
     <div className="space-y-1.5">
       {lines.map((line, i) => {
         if (line.startsWith("## ")) return (
           <h3 key={i} className="text-sm font-bold text-primary mt-4 first:mt-0 flex items-center gap-2">
             <span className="w-1 h-4 bg-primary rounded-full inline-block" />
-            {line.replace("## ", "")}
+            {line.replace(/^## /, "")}
           </h3>
         );
-        if (line.startsWith("- ")) return (
+        if (line.startsWith("### ")) return (
+          <h4 key={i} className="text-xs font-semibold text-foreground/90 mt-2">{line.replace(/^### /, "")}</h4>
+        );
+        if (line.startsWith("- ") || line.startsWith("* ")) return (
           <div key={i} className="flex items-start gap-2 text-xs text-foreground/90 leading-relaxed pl-2">
             <span className="mt-1.5 w-1 h-1 rounded-full bg-muted-foreground shrink-0" />
-            <span>{line.replace("- ", "")}</span>
+            <span>{line.replace(/^[-*] /, "")}</span>
           </div>
+        );
+        if (/^\*\*(.+)\*\*/.test(line)) return (
+          <p key={i} className="text-xs font-semibold text-foreground/90 leading-relaxed mt-1">{line.replace(/\*\*/g, "")}</p>
         );
         if (line.trim() === "") return <div key={i} className="h-1" />;
         return <p key={i} className="text-xs text-foreground/85 leading-relaxed">{line}</p>;
