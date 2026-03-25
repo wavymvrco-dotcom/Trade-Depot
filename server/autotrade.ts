@@ -2,6 +2,7 @@ import { storage } from "./storage";
 import { generateAiSignal } from "./ai-engine";
 import { fetchLivePrices } from "./marketdata";
 import { placeOandaOrder, closeOandaTrade } from "./brokers/oanda";
+import { sendPushToUser } from "./push";
 import { calcProfit as sharedCalcProfit, getSymbolConfig } from "./pips";
 
 let running = false;
@@ -154,6 +155,23 @@ async function checkOpenPositions(prices: Record<string, { bid: number; ask: num
 
 // ─── Main auto-trade pass: generate & execute signals ─────────────────────────
 
+async function pushSignalNotification(userId: string) {
+  try {
+    const sig = await storage.getPendingSignal(userId);
+    if (!sig) return;
+    const dir  = sig.action.includes("BUY") ? "📈 BUY" : "📉 SELL";
+    const conf = sig.confidence ? ` · ${sig.confidence}% confidence` : "";
+    const sl   = sig.stopLoss  ? ` | SL ${sig.stopLoss}` : "";
+    const tp   = sig.takeProfit ? ` | TP ${sig.takeProfit}` : "";
+    await sendPushToUser(userId, {
+      title: `${dir} Signal — ${sig.symbol}`,
+      body: `Entry ${sig.entryPrice}${sl}${tp}${conf}. Open TradeAI to review.`,
+    });
+  } catch (e: any) {
+    console.warn("[Signal Push] Failed:", e.message);
+  }
+}
+
 async function runAutoTradePass() {
   if (running) return;
   running = true;
@@ -182,6 +200,7 @@ async function runAutoTradePass() {
           if (offHoursBehavior === "alert_only") {
             await generateAiSignal(user.id).catch(() => {});
             console.log(`[AutoTrade] Off-hours alert-only signal generated for user#${user.id}`);
+            await pushSignalNotification(user.id);
             continue;
           }
           // ai_autonomous: proceed but reduce risk below
@@ -255,6 +274,7 @@ async function runAutoTradePass() {
         } else {
           await generateAiSignal(user.id);
           console.log(`[AutoTrade] New signal generated for user#${user.id}`);
+          await pushSignalNotification(user.id);
         }
       } catch (e: any) {
         console.warn(`[AutoTrade] Error for user ${user.id}: ${e.message}`);
