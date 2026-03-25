@@ -61,6 +61,7 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
   const [aiStatus, setAiStatus] = useState<CS>("idle");
   const [aiMsg, setAiMsg] = useState("");
   const [aiModel, setAiModel] = useState("");
+  const [aiSkipped, setAiSkipped] = useState(false);
 
   // ── Broker state ──────────────────────────────────────────────────
   const [brokerType, setBrokerType] = useState("demo");
@@ -96,7 +97,7 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
 
   const canProceed = () => {
     if (step === 2) return tradingInstruments.length > 0;
-    if (step === 3) return aiDone;
+    if (step === 3) return aiDone || aiSkipped;
     if (step === 4) return brokerDone;
     return true;
   };
@@ -462,6 +463,23 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
                   <div className="text-xs text-amber-500 flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2.5">
                     <Info className="w-3.5 h-3.5 shrink-0" />
                     A successful connection test is required before continuing.
+                  </div>
+                )}
+                {!aiDone && (
+                  <div className="text-center pt-1">
+                    <button
+                      onClick={() => setAiSkipped(true)}
+                      data-testid="button-skip-ai"
+                      className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors"
+                    >
+                      Skip for now — I'll add my API key in Settings
+                    </button>
+                  </div>
+                )}
+                {aiSkipped && !aiDone && (
+                  <div className="text-xs text-muted-foreground flex items-center gap-1.5 bg-muted/30 border border-border rounded-lg px-3 py-2.5">
+                    <Info className="w-3.5 h-3.5 shrink-0" />
+                    Skipped — AI signals won't work until you add a key in Settings. You can continue setup now.
                   </div>
                 )}
               </motion.div>
