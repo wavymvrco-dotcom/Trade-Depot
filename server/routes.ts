@@ -2378,31 +2378,38 @@ Respond in JSON only (no markdown):
         return res.status(400).json({ message: "No AI provider configured. Connect one in Settings." });
       }
 
-      // Get current price data for context
-      const prices = await getMarketPrices().catch(() => ({}));
-      const currentPrice = (prices as any)?.[symbol]?.price || (prices as any)?.[symbol] || null;
+      // Get current price data for context (synchronous)
+      const prices = getMarketPrices();
+      const priceEntry = (prices as any)?.[symbol];
+      const currentPrice = typeof priceEntry === "object" ? priceEntry?.bid ?? priceEntry?.ask : priceEntry ?? null;
 
-      // Fetch candle data if available
+      // Fetch candle data if Twelve Data key is available
       let candleContext = "";
       try {
-        const candles = await fetchCandlesForAI(symbol, 24);
-        if (candles && candles.length > 0) {
-          const recent = candles.slice(-10);
-          const highs = recent.map((c: any) => c.high ?? c.h ?? 0).filter(Boolean);
-          const lows = recent.map((c: any) => c.low ?? c.l ?? 0).filter(Boolean);
-          const closes = recent.map((c: any) => c.close ?? c.c ?? 0).filter(Boolean);
-          if (highs.length > 0) {
-            candleContext = `\nRecent price data (${timeframe || "H1"}, last ${recent.length} candles):
+        const tdKey = process.env.TWELVE_DATA_API_KEY || "";
+        if (tdKey) {
+          const candleData = await fetchCandlesForAI(symbol, tdKey);
+          const h1Candles = candleData.h1 ?? [];
+          if (h1Candles.length > 0) {
+            const recent = h1Candles.slice(-12);
+            const highs = recent.map((c) => c.high).filter(Boolean);
+            const lows = recent.map((c) => c.low).filter(Boolean);
+            const closes = recent.map((c) => c.close).filter(Boolean);
+            const d1 = candleData.d1 ?? [];
+            candleContext = `\nRecent H1 price data (last ${recent.length} candles):
 - High range: ${Math.min(...highs).toFixed(5)} – ${Math.max(...highs).toFixed(5)}
 - Low range: ${Math.min(...lows).toFixed(5)} – ${Math.max(...lows).toFixed(5)}
-- Most recent close: ${closes[closes.length - 1]?.toFixed(5) ?? "N/A"}
-- Current price: ${currentPrice ? String(currentPrice).slice(0, 10) : "N/A"}`;
+- Most recent H1 close: ${closes[closes.length - 1]?.toFixed(5) ?? "N/A"}
+- Current live price: ${currentPrice ? Number(currentPrice).toFixed(5) : "N/A"}
+${d1.length > 0 ? `- Daily trend: ${d1[d1.length - 1]?.close > d1[0]?.close ? "Bullish" : "Bearish"} (${d1.length} days)` : ""}`;
           }
+        } else if (currentPrice) {
+          candleContext = `\nCurrent live price: ${Number(currentPrice).toFixed(5)}`;
         }
-      } catch {}
+      } catch { /* candle data is enrichment only */ }
 
       const strategy = await storage.getActiveStrategy(userId).catch(() => null);
-      const strategyContext = strategy ? `\nTrader profile: ${strategy.style ?? "unset"} style, ${strategy.pairs?.join(", ") ?? "mixed"} pairs, ${strategy.session ?? "any"} session.` : "";
+      const strategyContext = strategy ? `\nTrader profile: ${strategy.style ?? "unset"} style, risk ${strategy.riskPercent ?? 2}% per trade.` : "";
 
       const { callAiProvider } = await import("./ai-engine");
       const prompt = `You are a professional forex analyst with 15 years of institutional trading experience. Provide a comprehensive market analysis for ${symbol} on the ${timeframe || "H1"} timeframe.

@@ -47,13 +47,46 @@ Full-stack autonomous AI trading terminal with adaptive AI learning, multi-broke
 - Multi-broker: MT5 JSON bridge, OANDA, IBKR, Demo ($10K virtual)
 - Auto-trade worker (60s interval), trailing stop support
 
+### Broker Execution (Real)
+- **OANDA**: Live trade placement via REST API (`placeOandaOrder`, `closeOandaTrade`) — keys stored in userSettings
+- **MT5**: JSON bridge integration (`placeMT5Order`, `closeMT5Trade`) — brokerServer is the bridge URL
+- **Execution flow**: Signal execute → check brokerType → call broker API → store `brokerTradeId` on position → close via same ID
+- **Fallback**: Position always saved locally even if broker call fails; error logged but not fatal
+
+### News (Live Forex Feed)
+- **RSS Aggregation**: 4 feeds (ForexLive, MarketWatch, Investing.com, FXStreet) — fetched in parallel, 5-min server cache
+- **AI Sentiment**: `/api/news/sentiment` — returns sentiment (bullish/bearish/neutral), score (-100 to +100), impact, affected pairs, urgency
+- **Frontend**: Live article feed with currency filter (All/USD/EUR/GBP/JPY/AUD/CAD/CHF/XAU), category badges, AI impact button per article, Economic Calendar toggle
+
+### Analysis Page
+- **Pair Selector**: 12 forex pairs including XAUUSD; timeframe selector (1m–1W)
+- **Live Chart**: Full TradingView Advanced Chart (dynamic symbol + timeframe)
+- **Technical Analysis Widget**: TradingView's multi-indicator panel (switchable tab)
+- **AI Read Chart**: `/api/analysis/ai-read` — uses Twelve Data candles + current price for context; returns 6-section written analysis with trade setup and confidence rating
+
+### Marketplace
+- **Star Ratings**: 1–5 star display per listing; rating count shown
+- **Sort Options**: Most Popular, Highest Rated, Newest, Best Win Rate
+- **Featured Section**: Top 3 strategies highlighted with gradient border and award badge
+- **Strategy Detail Modal**: Full view before applying (description, pairs, stats, vote/apply buttons)
+
+### Dashboard — Live P&L
+- **WebSocket P&L**: `useLivePrices` hook tracks open position symbols; floating P&L computed from live bid/ask
+- **Per-position live price**: Live column in positions table; mobile positions panel shows live price
+- **Account balance**: Displayed in P&L strip when set in Settings
+- **Broker status**: Green badge showing connected broker type (OANDA/MT5) in P&L strip
+- **Signal UX**: Spinner while analyzing, formatted signal card details, toast on completion
+
+### Mobile (Full Pass)
+- **AppLayout bottom nav**: Fixed 5-tab bar (Terminal/Analysis/News/Alerts/More) on all non-dashboard pages
+- **Dashboard**: Has its own mobile bottom nav (Chart/Positions/Orders) with live P&L bar on chart view
+- **Pages**: All pages add `pb-20 md:pb-4` clearance for mobile nav; fully responsive at 375px
+
 ### Other
 - **Strategy Builder**: Risk %, max positions, R:R ratio, auto-trade toggle
 - **Economic Calendar**: Live economic events
 - **Price Alerts**: Real-time watcher every 30s, in-app notifications
-- **News Feed**: Live forex news
 - **Trading Journal**: Paper + live logs, P&L calendar heatmap, CSV export
-- **Strategy Marketplace**: Publish, vote, copy community strategies
 - **Public Profile**: `/profile/:username` — shareable performance card
 - **Email Notifications**: Per-user SMTP config or server env vars
 - **TradingView Webhook**: `/api/webhook/tradingview`

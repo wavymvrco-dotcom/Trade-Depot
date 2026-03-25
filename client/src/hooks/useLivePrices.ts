@@ -16,7 +16,7 @@ export function useLivePrices(symbols: string[] = DEFAULT_SYMBOLS) {
   const [prices, setPrices] = useState<LivePrices>({});
   const [connected, setConnected] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
-  const reconnectRef = useRef<ReturnType<typeof setTimeout>>();
+  const reconnectRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const connect = useCallback(() => {
     if (wsRef.current?.readyState === WebSocket.OPEN) return;
