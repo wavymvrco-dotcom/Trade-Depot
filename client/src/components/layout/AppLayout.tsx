@@ -346,7 +346,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       <TopBar onMenuClick={() => setSidebarOpen(!sidebarOpen)} />
 
       {/* Main content row */}
-      <div className="flex flex-1 min-h-0 overflow-x-auto relative">
+      <div className="flex flex-1 min-h-0 overflow-x-hidden relative">
         <AnimatePresence>
           {sidebarOpen && (
             <motion.div
