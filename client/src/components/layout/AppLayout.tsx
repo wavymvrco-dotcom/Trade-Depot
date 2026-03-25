@@ -6,6 +6,7 @@ import {
   Bot, Bell, HelpCircle, Menu, X, Target, Zap,
   TrendingUp, TrendingDown, CheckCircle2, Clock,
   CalendarDays, BarChart2, BellRing, Check, GraduationCap, BookMarked, Store, Activity, Shield,
+  RefreshCw, LogOut, Crown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
@@ -18,6 +19,8 @@ import {
 } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatDistanceToNow } from "date-fns";
+import { useQueryClient } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
 
 function isStandalone() {
   return (
@@ -125,6 +128,119 @@ function NotificationsPanel() {
   );
 }
 
+function UserMenuPopover() {
+  const { user, logout } = useAuth();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshed, setRefreshed] = useState(false);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await queryClient.invalidateQueries();
+    setRefreshing(false);
+    setRefreshed(true);
+    setTimeout(() => { setRefreshed(false); setOpen(false); }, 1500);
+    toast({ title: "Account refreshed", description: "All data reloaded.", className: "border-green-500/50" });
+  };
+
+  const initial = (user?.username ?? "?").charAt(0).toUpperCase();
+  const isAdmin = (user as any)?.isAdmin;
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          data-testid="button-user-menu"
+          className="relative w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center font-bold text-sm text-primary hover:bg-primary/30 transition-colors duration-150 group shrink-0"
+        >
+          {initial}
+          {isAdmin && (
+            <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-amber-500 flex items-center justify-center border-2 border-background">
+              <Crown className="w-2 h-2 text-white" />
+            </span>
+          )}
+          <span className="absolute left-14 bg-popover text-popover-foreground px-2 py-1 rounded text-xs opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap border border-border pointer-events-none z-50 shadow-lg">
+            Account
+          </span>
+        </button>
+      </PopoverTrigger>
+
+      <PopoverContent side="right" align="end" sideOffset={12} className="w-56 p-0 bg-card/95 backdrop-blur-xl border-border shadow-2xl">
+        {/* User info header */}
+        <div className="px-4 py-3 border-b border-border/60 flex items-center gap-3">
+          <div className="relative shrink-0">
+            <div className="w-9 h-9 rounded-full bg-primary/20 flex items-center justify-center font-bold text-sm text-primary">
+              {initial}
+            </div>
+            {isAdmin && (
+              <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-amber-500 flex items-center justify-center border border-background">
+                <Crown className="w-2 h-2 text-white" />
+              </span>
+            )}
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold truncate">{user?.username}</p>
+            {isAdmin && (
+              <span className="text-[10px] font-bold text-amber-400">Admin</span>
+            )}
+            {!isAdmin && (
+              <p className="text-[11px] text-muted-foreground">Active session</p>
+            )}
+          </div>
+        </div>
+
+        {/* Actions */}
+        <div className="p-1.5 space-y-0.5">
+          <button
+            onClick={handleRefresh}
+            disabled={refreshing}
+            data-testid="usermenu-refresh"
+            className={cn(
+              "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors",
+              refreshed
+                ? "text-green-400 bg-green-500/10"
+                : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+            )}
+          >
+            {refreshing ? (
+              <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
+            ) : refreshed ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-green-400" />
+            ) : (
+              <RefreshCw className="w-4 h-4 shrink-0" />
+            )}
+            {refreshing ? "Refreshing…" : refreshed ? "Refreshed!" : "Refresh Account"}
+          </button>
+
+          <Link href="/settings">
+            <button
+              onClick={() => setOpen(false)}
+              data-testid="usermenu-settings"
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+            >
+              <Settings className="w-4 h-4 shrink-0" />
+              Settings
+            </button>
+          </Link>
+        </div>
+
+        <div className="border-t border-border/60 p-1.5">
+          <button
+            onClick={() => { setOpen(false); logout(); }}
+            data-testid="usermenu-logout"
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+          >
+            <LogOut className="w-4 h-4 shrink-0" />
+            Sign Out
+          </button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -224,7 +340,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          <div className="mt-auto flex flex-col gap-1 shrink-0">
+          <div className="mt-auto flex flex-col gap-1 shrink-0 items-center">
             <NotificationsPanel />
             <button
               onClick={() => setShortcutsOpen(true)}
@@ -235,6 +351,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 Keyboard Shortcuts
               </span>
             </button>
+            <div className="mt-1 pt-1 border-t border-border/50 w-full flex justify-center">
+              <UserMenuPopover />
+            </div>
           </div>
         </motion.aside>
 
