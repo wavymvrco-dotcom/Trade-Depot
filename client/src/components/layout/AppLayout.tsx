@@ -323,38 +323,40 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           animate={{ x: sidebarOpen ? 0 : "-100%" }}
           transition={{ duration: 0.22, ease: "easeInOut" }}
           className={cn(
-            "w-16 border-r border-border flex flex-col items-center py-4 gap-1 bg-card/50 backdrop-blur-sm z-50",
+            "w-16 border-r border-border flex flex-col items-center py-3 bg-card/50 backdrop-blur-sm z-50 no-scrollbar",
             "absolute md:relative md:translate-x-0 h-full overflow-y-auto"
           )}
         >
           <motion.div
             initial={{ scale: 0 }} animate={{ scale: 1 }}
-            className="w-10 h-10 rounded-lg bg-gradient-to-br from-primary to-accent text-white flex items-center justify-center mb-3 shadow-lg shadow-primary/20 shrink-0"
+            className="w-9 h-9 rounded-lg bg-gradient-to-br from-primary to-accent text-white flex items-center justify-center mb-2 shadow-lg shadow-primary/20 shrink-0"
           >
-            <LineChart className="w-6 h-6" />
+            <LineChart className="w-5 h-5" />
           </motion.div>
 
-          {navItems.map((item, idx) => (
-            <motion.div key={item.path} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: idx * 0.04 }}>
-              <Link href={item.path}>
-                <div
-                  data-testid={`nav-link-${item.label.toLowerCase().replace(" ", "-")}`}
-                  onClick={() => setSidebarOpen(false)}
-                  className={cn(
-                    "w-11 h-11 rounded-lg flex items-center justify-center cursor-pointer transition-all duration-150 hover:bg-muted group relative",
-                    location === item.path
-                      ? "bg-primary text-primary-foreground shadow-lg shadow-primary/30"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  <item.icon className="w-5 h-5" />
-                  <span className="absolute left-14 bg-popover text-popover-foreground px-2 py-1 rounded text-xs opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap border border-border pointer-events-none z-50 shadow-lg">
-                    {item.label}
-                  </span>
-                </div>
-              </Link>
-            </motion.div>
-          ))}
+          <div className="flex flex-col items-center gap-0.5 w-full px-2">
+            {navItems.map((item, idx) => (
+              <motion.div key={item.path} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: idx * 0.03 }} className="w-full">
+                <Link href={item.path}>
+                  <div
+                    data-testid={`nav-link-${item.label.toLowerCase().replace(" ", "-")}`}
+                    onClick={() => setSidebarOpen(false)}
+                    className={cn(
+                      "w-full h-10 rounded-lg flex items-center justify-center cursor-pointer transition-all duration-150 hover:bg-muted group relative",
+                      location === item.path
+                        ? "bg-primary text-primary-foreground shadow-lg shadow-primary/30"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <item.icon className="w-4.5 h-4.5" style={{ width: "18px", height: "18px" }} />
+                    <span className="absolute left-14 bg-popover text-popover-foreground px-2 py-1 rounded text-xs opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap border border-border pointer-events-none z-50 shadow-lg">
+                      {item.label}
+                    </span>
+                  </div>
+                </Link>
+              </motion.div>
+            ))}
+          </div>
 
           <div className="md:hidden mt-auto" onClick={() => setSidebarOpen(false)}>
             <div className="w-10 h-10 rounded-md flex items-center justify-center text-muted-foreground hover:bg-muted cursor-pointer transition-colors">
