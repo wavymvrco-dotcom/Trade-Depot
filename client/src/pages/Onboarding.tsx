@@ -26,6 +26,7 @@ const AI_PROVIDERS = [
   { id: "anthropic",  name: "Anthropic",       model: "Claude 3.5 Sonnet",   color: "text-amber-400",   selectedBg: "border-amber-500 bg-amber-500/10",   placeholder: "sk-ant-...",   hint: "console.anthropic.com → API Keys",   logo: "🧠" },
   { id: "gemini",     name: "Google Gemini",   model: "Gemini 1.5 Pro",      color: "text-blue-400",    selectedBg: "border-blue-500 bg-blue-500/10",     placeholder: "AIzaSy...",    hint: "aistudio.google.com → Get API key",  logo: "✨" },
   { id: "groq",       name: "Groq",            model: "Llama 3.1 70B",       color: "text-orange-400",  selectedBg: "border-orange-500 bg-orange-500/10", placeholder: "gsk_...",      hint: "console.groq.com → API Keys",        logo: "⚡" },
+  { id: "xai",        name: "Grok by xAI",     model: "Grok-2",              color: "text-sky-400",     selectedBg: "border-sky-500 bg-sky-500/10",       placeholder: "xai-...",      hint: "console.x.ai → API Keys",            logo: "𝕏" },
   { id: "perplexity", name: "Perplexity",      model: "Sonar Online",        color: "text-violet-400",  selectedBg: "border-violet-500 bg-violet-500/10", placeholder: "pplx-...",     hint: "perplexity.ai/settings/api",         logo: "🔍" },
 ];
 

@@ -31,6 +31,7 @@ const AI_PROVIDER_LIST = [
   { id: "anthropic", name: "Anthropic", model: "Claude 3.5", color: "text-amber-400", placeholder: "sk-ant-...", hint: "Get key at console.anthropic.com", logo: "🧠" },
   { id: "gemini", name: "Google Gemini", model: "Gemini 1.5 Pro", color: "text-blue-400", placeholder: "AIzaSy...", hint: "Get key at aistudio.google.com", logo: "✨" },
   { id: "groq", name: "Groq", model: "Llama 3.1 70B", color: "text-orange-400", placeholder: "gsk_...", hint: "Get key at console.groq.com", logo: "⚡" },
+  { id: "xai", name: "Grok by xAI", model: "Grok-2", color: "text-sky-400", placeholder: "xai-...", hint: "Get key at console.x.ai", logo: "𝕏" },
   { id: "perplexity", name: "Perplexity", model: "Sonar Online", color: "text-violet-400", placeholder: "pplx-...", hint: "Get key at perplexity.ai/settings/api", logo: "🔍" },
 ];
 
@@ -44,7 +45,7 @@ interface IntegrationStatus {
   ai: {
     selectedProvider: string;
     openai: AIProviderStatus; anthropic: AIProviderStatus; gemini: AIProviderStatus;
-    groq: AIProviderStatus; perplexity: AIProviderStatus;
+    groq: AIProviderStatus; xai: AIProviderStatus; perplexity: AIProviderStatus;
   };
 }
 

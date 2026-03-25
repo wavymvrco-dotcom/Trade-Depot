@@ -523,6 +523,26 @@ async function callGroq(apiKey: string, prompt: string): Promise<any> {
   return extractJson(data.choices?.[0]?.message?.content || "");
 }
 
+async function callXai(apiKey: string, prompt: string): Promise<any> {
+  const res = await fetch("https://api.x.ai/v1/chat/completions", {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "grok-2-latest",
+      messages: [
+        { role: "system", content: "You are a hedge-fund level institutional trader expert in ICT/SMC, quant momentum, global macro, and microstructure. Respond with valid JSON only, nothing else." },
+        { role: "user", content: prompt }
+      ],
+      temperature: 0.35,
+      max_tokens: 600,
+    }),
+    signal: AbortSignal.timeout(25_000),
+  });
+  if (!res.ok) throw new Error(`Grok ${res.status}`);
+  const data = await res.json() as any;
+  return extractJson(data.choices?.[0]?.message?.content || "");
+}
+
 async function callPerplexity(apiKey: string, prompt: string): Promise<any> {
   const res = await fetch("https://api.perplexity.ai/chat/completions", {
     method: "POST",
@@ -555,6 +575,7 @@ export async function callAiProvider(
     case "anthropic":  return callAnthropic(settings.anthropicApiKey, prompt);
     case "gemini":     return callGemini(settings.geminiApiKey, prompt);
     case "groq":       return callGroq(settings.groqApiKey, prompt);
+    case "xai":        return callXai(settings.xaiApiKey, prompt);
     case "perplexity": return callPerplexity(settings.perplexityApiKey, prompt);
     default:           throw new Error("No AI provider connected");
   }

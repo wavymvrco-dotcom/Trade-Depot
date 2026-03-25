@@ -1396,8 +1396,8 @@ Respond ONLY with this JSON:
       };
 
       // ── 4. AI Integration ───────────────────────────────────────────────────
-      const aiConnected = !!(settings?.openaiConnected || settings?.anthropicConnected || settings?.geminiConnected || settings?.groqConnected || settings?.perplexityConnected);
-      const hasApiKey = !!(settings?.openaiApiKey || settings?.anthropicApiKey || settings?.geminiApiKey || settings?.groqApiKey || settings?.perplexityApiKey);
+      const aiConnected = !!(settings?.openaiConnected || settings?.anthropicConnected || settings?.geminiConnected || settings?.groqConnected || settings?.xaiConnected || settings?.perplexityConnected);
+      const hasApiKey = !!(settings?.openaiApiKey || settings?.anthropicApiKey || settings?.geminiApiKey || settings?.groqApiKey || settings?.xaiApiKey || settings?.perplexityApiKey);
       const signalList = signals as any[];
       const executedSignals = signalList.filter(s => s.status === "executed").length;
       const totalSignals = signalList.length;
@@ -1605,6 +1605,7 @@ Respond ONLY with this JSON:
         anthropic: { connected: s?.anthropicConnected ?? false, connectedAt: s?.anthropicConnectedAt ?? null, hasKey: !!(s?.anthropicApiKey) },
         gemini: { connected: s?.geminiConnected ?? false, connectedAt: s?.geminiConnectedAt ?? null, hasKey: !!(s?.geminiApiKey) },
         groq: { connected: s?.groqConnected ?? false, connectedAt: s?.groqConnectedAt ?? null, hasKey: !!(s?.groqApiKey) },
+        xai: { connected: s?.xaiConnected ?? false, connectedAt: s?.xaiConnectedAt ?? null, hasKey: !!(s?.xaiApiKey) },
         perplexity: { connected: s?.perplexityConnected ?? false, connectedAt: s?.perplexityConnectedAt ?? null, hasKey: !!(s?.perplexityApiKey) },
       },
     });
@@ -1617,7 +1618,7 @@ Respond ONLY with this JSON:
     const s = await storage.getUserSettings(userId);
     // Auto-complete for users who already have a broker or AI connected
     const alreadySetup = s?.brokerConnected || s?.openaiConnected || s?.anthropicConnected ||
-      s?.geminiConnected || s?.groqConnected || s?.perplexityConnected;
+      s?.geminiConnected || s?.groqConnected || s?.xaiConnected || s?.perplexityConnected;
     if (alreadySetup && !s?.onboardingCompleted) {
       await storage.upsertUserSettings({ userId, onboardingCompleted: true } as any);
       return res.json({ completed: true });
@@ -1744,6 +1745,21 @@ Respond ONLY with this JSON:
         } else {
           const err: any = await r.json().catch(() => ({}));
           message = err?.error?.message || "Invalid Groq API key.";
+        }
+
+      } else if (provider === "xai") {
+        const r = await fetch("https://api.x.ai/v1/models", {
+          headers: { "Authorization": `Bearer ${key}` },
+        });
+        if (r.ok) {
+          const data: any = await r.json();
+          const models = data?.data?.map((m: any) => m.id) ?? [];
+          model = models.find((m: string) => m.includes("grok-2")) || models[0] || "grok-2-latest";
+          connected = true; message = `Grok by xAI connected. ${models.length} models available. Using ${model}.`;
+          settingsPatch.xaiApiKey = key; settingsPatch.xaiConnected = true; settingsPatch.xaiConnectedAt = new Date();
+        } else {
+          const err: any = await r.json().catch(() => ({}));
+          message = err?.error?.message || "Invalid xAI API key.";
         }
 
       } else if (provider === "perplexity") {
@@ -2534,6 +2550,7 @@ Respond ONLY with this JSON:
         : provider === "anthropic" ? userSettings?.anthropicApiKey
         : provider === "gemini" ? userSettings?.geminiApiKey
         : provider === "groq" ? userSettings?.groqApiKey
+        : provider === "xai" ? userSettings?.xaiApiKey
         : provider === "perplexity" ? userSettings?.perplexityApiKey
         : null;
 
@@ -2576,6 +2593,7 @@ Respond in JSON only (no markdown):
         : provider === "anthropic" ? userSettings?.anthropicApiKey
         : provider === "gemini" ? userSettings?.geminiApiKey
         : provider === "groq" ? userSettings?.groqApiKey
+        : provider === "xai" ? userSettings?.xaiApiKey
         : provider === "perplexity" ? userSettings?.perplexityApiKey
         : null;
 

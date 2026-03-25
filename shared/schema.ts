@@ -140,6 +140,9 @@ export const userSettings = pgTable("user_settings", {
   perplexityApiKey: text("perplexity_api_key"),
   perplexityConnected: boolean("perplexity_connected").default(false),
   perplexityConnectedAt: timestamp("perplexity_connected_at"),
+  xaiApiKey: text("xai_api_key"),
+  xaiConnected: boolean("xai_connected").default(false),
+  xaiConnectedAt: timestamp("xai_connected_at"),
   // Preferences
   notifications: boolean("notifications").notNull().default(true),
   autoTrade: boolean("auto_trade").notNull().default(false),
