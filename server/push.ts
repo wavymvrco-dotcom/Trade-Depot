@@ -1,7 +1,7 @@
 import webpush from "web-push";
 import { db } from "./db";
-import { pushSubscriptions, positions } from "@shared/schema";
-import { eq, and, gte, ne } from "drizzle-orm";
+import { pushSubscriptions, positions, userSettings } from "@shared/schema";
+import { eq, and, gte, desc } from "drizzle-orm";
 
 webpush.setVapidDetails(
   process.env.VAPID_EMAIL || "mailto:admin@tradeai.app",
@@ -85,33 +85,62 @@ async function runDigest() {
     const windowStart = new Date(Date.now() - 10 * 60 * 1000);
 
     for (const userId of uniqueUsers) {
-      const recent = await db.select({
+      // Open positions (unrealized P&L)
+      const openPos = await db.select({
         profit: positions.profit,
         symbol: positions.symbol,
         type: positions.type,
-      })
-        .from(positions)
-        .where(and(
-          eq(positions.userId, userId),
-          eq(positions.status, "closed"),
-          gte(positions.closedAt, windowStart)
-        ));
+        entryPrice: positions.entryPrice,
+        takeProfit: positions.takeProfit,
+        stopLoss: positions.stopLoss,
+        size: positions.size,
+      }).from(positions).where(and(eq(positions.userId, userId), eq(positions.status, "open")));
 
-      if (recent.length === 0) continue;
+      // Positions closed in the last 10 min
+      const recentClosed = await db.select({
+        profit: positions.profit,
+        symbol: positions.symbol,
+        type: positions.type,
+      }).from(positions).where(and(
+        eq(positions.userId, userId),
+        eq(positions.status, "closed"),
+        gte(positions.closedAt, windowStart)
+      ));
 
-      const wins = recent.filter(p => (p.profit ?? 0) > 0);
-      const losses = recent.filter(p => (p.profit ?? 0) <= 0);
-      const netPL = recent.reduce((s, p) => s + (p.profit ?? 0), 0);
-      const plSign = netPL >= 0 ? "+" : "";
-      const emoji = netPL >= 0 ? "📈" : "📉";
+      // Skip entirely only if no activity whatsoever
+      if (openPos.length === 0 && recentClosed.length === 0) continue;
 
-      const symbolList = Array.from(new Set(recent.map(p => p.symbol))).slice(0, 3).join(", ");
+      // Account balance
+      const [settings] = await db.select({ balance: userSettings.brokerBalance })
+        .from(userSettings).where(eq(userSettings.userId, userId)).limit(1).catch(() => []);
+      const balance = settings?.balance ?? 10000;
+
+      const unrealizedPL = openPos.reduce((s, p) => s + (p.profit ?? 0), 0);
+      const realizedPL   = recentClosed.reduce((s, p) => s + (p.profit ?? 0), 0);
+      const equity       = balance + unrealizedPL;
+
+      const plSign   = unrealizedPL >= 0 ? "+" : "";
+      const netEmoji = unrealizedPL >= 0 ? "📈" : "📉";
+      const symbols  = Array.from(new Set(openPos.map(p => p.symbol))).slice(0, 4).join(" · ");
+
+      // Simple projection: at this trajectory for 24h
+      const projectedDaily = unrealizedPL * (24 * 6); // every 10 min
+      const projSign = projectedDaily >= 0 ? "+" : "";
+
+      // Closed in window
+      const closedLine = recentClosed.length > 0
+        ? ` | Closed ${recentClosed.length} trade${recentClosed.length > 1 ? "s" : ""} (${realizedPL >= 0 ? "+" : ""}$${Math.abs(realizedPL).toFixed(0)})`
+        : "";
+
+      const body = openPos.length > 0
+        ? `${openPos.length} open: ${symbols} | Unrealized ${plSign}$${Math.abs(unrealizedPL).toFixed(2)} | Equity $${equity.toLocaleString("en-US", { maximumFractionDigits: 0 })}${closedLine}`
+        : `${recentClosed.length} trade${recentClosed.length > 1 ? "s" : ""} closed | Net $${realizedPL >= 0 ? "+" : ""}${realizedPL.toFixed(2)} | Balance $${balance.toLocaleString()}`;
 
       await sendPushToUser(userId, {
-        title: `${emoji} 10-min Trade Digest`,
-        body: `${recent.length} trade${recent.length > 1 ? "s" : ""} closed · ${wins.length}W / ${losses.length}L · Net P&L: ${plSign}$${Math.abs(netPL).toFixed(2)} · ${symbolList}`,
+        title: `${netEmoji} TradeAI 10-min Update`,
+        body,
         tag: "digest",
-        data: { url: "/analytics" },
+        data: { url: "/" },
       });
     }
   } catch (e: any) {
@@ -122,5 +151,7 @@ async function runDigest() {
 export function startPushDigest() {
   const INTERVAL_MS = 10 * 60 * 1000;
   console.log("[Push] 10-minute trade digest scheduler started");
+  // Fire once shortly after startup so user sees it quickly
+  setTimeout(runDigest, 30_000);
   setInterval(runDigest, INTERVAL_MS);
 }

@@ -21,6 +21,7 @@ import { format } from "date-fns";
 import {
   BarChart2, BookOpen, ShoppingCart, TrendingUp, TrendingDown,
   Zap, DollarSign, Activity, Wifi, WifiOff, X, PlusSquare,
+  ScrollText, Trophy, Target, Clock, ArrowUpRight, ArrowDownRight,
 } from "lucide-react";
 
 const GRID_PAIRS = ["EURUSD", "GBPUSD", "USDJPY", "AUDUSD", "USDCAD", "USDCHF", "NZDUSD", "GBPJPY", "EURJPY", "EURGBP", "XAUUSD"];
@@ -68,6 +69,7 @@ export default function Dashboard() {
   const [gridMode, setGridMode] = useState<GridMode>("1x1");
   const [showGridPicker, setShowGridPicker] = useState(false);
   const [gridSymbols, setGridSymbols] = useState(["GBPUSD", "USDJPY", "AUDUSD"]);
+  const [showLedger, setShowLedger] = useState(false);
 
   const { data: openPositions = [], isLoading: loadingPositions } = usePositions();
   const { data: closedPositions = [], isLoading: loadingHistory } = usePositionHistory();
@@ -172,11 +174,17 @@ export default function Dashboard() {
   const PLStrip = () => (
     <div className="flex items-center gap-4 text-[11px] font-mono">
       {accountBalance != null && (
-        <div className="flex items-center gap-1.5 text-muted-foreground">
+        <button
+          onClick={() => setShowLedger(true)}
+          className="flex items-center gap-1.5 text-muted-foreground hover:text-primary transition-colors group"
+          data-testid="balance-ledger-btn"
+          title="View account ledger"
+        >
           <DollarSign className="w-3.5 h-3.5" />
-          <span className="text-foreground font-semibold">${Number(accountBalance).toLocaleString()}</span>
+          <span className="text-foreground font-semibold group-hover:text-primary">${Number(accountBalance).toLocaleString()}</span>
           <span className="text-muted-foreground/60">balance</span>
-        </div>
+          <ScrollText className="w-3 h-3 opacity-0 group-hover:opacity-60 transition-opacity" />
+        </button>
       )}
       <div className="flex items-center gap-1.5">
         <Activity className="w-3.5 h-3.5 text-muted-foreground" />
@@ -451,7 +459,10 @@ export default function Dashboard() {
                 </span>
                 <div className="flex items-center gap-3">
                   {accountBalance != null && (
-                    <span className="text-muted-foreground">${Number(accountBalance).toLocaleString()}</span>
+                    <button onClick={() => setShowLedger(true)} className="text-muted-foreground hover:text-primary flex items-center gap-1 transition-colors" data-testid="mobile-balance-ledger-btn">
+                      ${Number(accountBalance).toLocaleString()}
+                      <ScrollText className="w-3 h-3" />
+                    </button>
                   )}
                   <span className={cn("font-bold", totalLivePL >= 0 ? "text-green-500" : "text-red-500")}>
                     P&L: {totalLivePL >= 0 ? "+" : ""}${totalLivePL.toFixed(2)}
@@ -567,6 +578,129 @@ export default function Dashboard() {
 
       <AINotification onExecute={handleExecuteTrade} onCancel={handleCancelTrade} />
       <StrategyAdvisor advice={strategyAdvice} onDismiss={() => setStrategyAdvice(null)} />
+
+      {/* Account Ledger Dialog */}
+      <Dialog open={showLedger} onOpenChange={setShowLedger}>
+        <DialogContent className="bg-card/95 backdrop-blur-xl border-border max-w-2xl max-h-[85vh] flex flex-col p-0 gap-0">
+          <DialogHeader className="px-5 pt-5 pb-3 border-b border-border/50 shrink-0">
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <ScrollText className="w-4 h-4 text-primary" />
+              Account Ledger
+            </DialogTitle>
+            <DialogDescription className="text-xs">Full record of your account balance, trades, and P&L</DialogDescription>
+          </DialogHeader>
+
+          {/* Summary Stats */}
+          {(() => {
+            const totalRealized = history.reduce((s, p) => s + (p.profit ?? 0), 0);
+            const equity = (accountBalance ?? 10000) + totalLivePL;
+            const startBalance = 10000;
+            const wins = history.filter(p => (p.profit ?? 0) > 0);
+            const losses = history.filter(p => (p.profit ?? 0) <= 0);
+            const winRate = history.length > 0 ? Math.round((wins.length / history.length) * 100) : 0;
+
+            return (
+              <>
+                <div className="px-5 py-4 grid grid-cols-2 sm:grid-cols-4 gap-3 border-b border-border/50 shrink-0">
+                  {[
+                    { label: "Balance", value: `$${Number(accountBalance ?? 10000).toLocaleString()}`, icon: DollarSign, color: "text-foreground" },
+                    { label: "Equity", value: `$${equity.toLocaleString("en-US", { maximumFractionDigits: 0 })}`, icon: Activity, color: equity >= startBalance ? "text-green-400" : "text-red-400" },
+                    { label: "Realized P&L", value: `${totalRealized >= 0 ? "+" : ""}$${totalRealized.toFixed(2)}`, icon: totalRealized >= 0 ? Trophy : Target, color: totalRealized >= 0 ? "text-green-400" : "text-red-400" },
+                    { label: "Win Rate", value: `${winRate}%  (${wins.length}W/${losses.length}L)`, icon: Clock, color: winRate >= 50 ? "text-green-400" : "text-yellow-400" },
+                  ].map(({ label, value, icon: Icon, color }) => (
+                    <div key={label} className="bg-muted/20 rounded-xl p-3">
+                      <div className="flex items-center gap-1.5 text-muted-foreground text-[10px] font-medium uppercase tracking-wide mb-1">
+                        <Icon className="w-3 h-3" />
+                        {label}
+                      </div>
+                      <div className={cn("text-sm font-bold font-mono", color)}>{value}</div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex-1 overflow-y-auto">
+                  {/* Open Positions */}
+                  {positions.length > 0 && (
+                    <div className="px-5 py-3">
+                      <div className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground mb-2 flex items-center gap-2">
+                        <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
+                        Open Positions ({positions.length})
+                      </div>
+                      <div className="space-y-1.5">
+                        {positions.map(pos => {
+                          const livePL = livePLMap[pos.id] ?? pos.profit ?? 0;
+                          const isPositive = livePL >= 0;
+                          return (
+                            <div key={pos.id} data-testid={`ledger-open-${pos.id}`} className="flex items-center justify-between bg-muted/15 rounded-lg px-3 py-2 text-xs font-mono">
+                              <div className="flex items-center gap-2">
+                                {pos.type?.toUpperCase().includes("BUY")
+                                  ? <ArrowUpRight className="w-3.5 h-3.5 text-green-400" />
+                                  : <ArrowDownRight className="w-3.5 h-3.5 text-red-400" />
+                                }
+                                <span className="font-semibold">{pos.symbol}</span>
+                                <span className={cn("text-[10px] px-1.5 py-0.5 rounded font-bold", pos.type?.toUpperCase().includes("BUY") ? "bg-green-500/15 text-green-400" : "bg-red-500/15 text-red-400")}>
+                                  {pos.type?.toUpperCase()}
+                                </span>
+                                <span className="text-muted-foreground">{pos.size} lot{(pos.size ?? 1) !== 1 ? "s" : ""}</span>
+                              </div>
+                              <div className="flex items-center gap-3 text-right">
+                                <span className="text-muted-foreground">@ {pos.entryPrice}</span>
+                                <span className={cn("font-bold", isPositive ? "text-green-400" : "text-red-400")}>
+                                  {isPositive ? "+" : ""}${livePL.toFixed(2)}
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Trade History */}
+                  <div className="px-5 py-3">
+                    <div className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground mb-2">
+                      Trade History ({history.length} closed)
+                    </div>
+                    {history.length === 0 ? (
+                      <div className="text-center py-8 text-muted-foreground text-xs">No closed trades yet</div>
+                    ) : (
+                      <div className="space-y-1">
+                        {[...history].reverse().map((pos, idx) => {
+                          const pl = pos.profit ?? 0;
+                          const isWin = pl > 0;
+                          return (
+                            <div key={pos.id ?? idx} data-testid={`ledger-closed-${pos.id}`} className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-muted/15 transition-colors text-xs font-mono border-b border-border/20 last:border-0">
+                              <div className="flex items-center gap-2 min-w-0">
+                                {pos.type?.toUpperCase().includes("BUY")
+                                  ? <ArrowUpRight className="w-3 h-3 text-green-400 shrink-0" />
+                                  : <ArrowDownRight className="w-3 h-3 text-red-400 shrink-0" />
+                                }
+                                <span className="font-semibold">{pos.symbol}</span>
+                                <span className="text-muted-foreground text-[10px] hidden sm:inline">
+                                  {pos.closedAt ? format(new Date(pos.closedAt), "MMM d, HH:mm") : "—"}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-3 shrink-0">
+                                <span className="text-muted-foreground text-[10px]">{pos.size}L</span>
+                                <span className={cn("font-bold w-20 text-right", isWin ? "text-green-400" : "text-red-400")}>
+                                  {isWin ? "+" : ""}${Math.abs(pl).toFixed(2)}
+                                </span>
+                                <span className={cn("text-[10px] w-6 text-center font-bold", isWin ? "text-green-400" : "text-red-400")}>
+                                  {isWin ? "W" : "L"}
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
 
       {/* Grid Layout Picker Dialog */}
       <Dialog open={showGridPicker} onOpenChange={setShowGridPicker}>
