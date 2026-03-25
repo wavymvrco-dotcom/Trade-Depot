@@ -2,7 +2,7 @@ import { Link } from "wouter";
 import { motion } from "framer-motion";
 import {
   LineChart, Bot, Shield, Newspaper, BookMarked, Store,
-  BarChart2, Zap, ArrowRight, Check, Star, TrendingUp,
+  BarChart2, Zap, ArrowRight, Star, TrendingUp,
   Brain, Clock, Globe, ChevronRight, Sparkles, Lock,
   Activity, Target, Users,
 } from "lucide-react";
@@ -78,53 +78,6 @@ const STEPS = [
     icon: TrendingUp,
     title: "Trade, review, improve",
     desc: "Get real-time signals, execute trades, receive AI graded reviews, and watch your knowledge base grow smarter with every position.",
-  },
-];
-
-const PLANS = [
-  {
-    name: "Beta",
-    price: "$0",
-    period: "free until launch",
-    badge: "CURRENT",
-    badgeColor: "bg-green-500/20 text-green-400 border-green-500/30",
-    highlight: true,
-    features: [
-      "All 5 AI providers",
-      "Unlimited signals",
-      "Full risk management suite",
-      "AI trade grading",
-      "News intelligence",
-      "Strategy marketplace",
-      "Trade journal",
-      "Admin panel",
-      "Push notifications",
-      "Mobile PWA",
-    ],
-    cta: "Start Free Now",
-    ctaVariant: "default" as const,
-  },
-  {
-    name: "Pro",
-    price: "$29",
-    period: "per month",
-    badge: "COMING SOON",
-    badgeColor: "bg-primary/20 text-primary border-primary/30",
-    highlight: false,
-    features: [
-      "Everything in Beta",
-      "Priority AI processing",
-      "Dedicated signal queue",
-      "Advanced backtesting",
-      "Multi-account support",
-      "White-label option",
-      "Priority support",
-      "Early access features",
-      "API access",
-      "Custom webhooks",
-    ],
-    cta: "Get Notified",
-    ctaVariant: "outline" as const,
   },
 ];
 
@@ -359,75 +312,6 @@ export default function Landing() {
               </motion.div>
             ))}
           </div>
-        </div>
-      </section>
-
-      {/* ── Pricing ── */}
-      <section id="pricing" className="py-24 px-4 sm:px-6">
-        <div className="max-w-4xl mx-auto">
-          <div className="text-center mb-16">
-            <div className="inline-flex items-center gap-2 text-xs font-semibold text-green-400 uppercase tracking-widest mb-4">
-              <span className="w-8 h-px bg-green-400/40" />
-              Pricing
-              <span className="w-8 h-px bg-green-400/40" />
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-bold mb-4">Free during beta. Transparent after.</h2>
-            <p className="text-white/40 text-lg max-w-xl mx-auto">Every feature is unlocked right now, for free. We'll give you plenty of notice before launch pricing kicks in.</p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-            {PLANS.map((plan) => (
-              <motion.div
-                key={plan.name}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                className={cn(
-                  "relative rounded-2xl border p-8",
-                  plan.highlight
-                    ? "bg-gradient-to-b from-cyan-500/10 to-blue-500/5 border-cyan-500/30 shadow-xl shadow-cyan-500/10"
-                    : "bg-white/[0.02] border-white/10"
-                )}
-              >
-                {plan.highlight && (
-                  <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                    <div className="bg-cyan-500 text-black text-xs font-black px-4 py-1 rounded-full shadow-lg shadow-cyan-500/30">
-                      BEST VALUE
-                    </div>
-                  </div>
-                )}
-                <div className={cn("inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-1 rounded-full border mb-5", plan.badgeColor)}>
-                  {plan.badge}
-                </div>
-                <h3 className="text-xl font-bold mb-1">{plan.name}</h3>
-                <div className="flex items-end gap-1.5 mb-1">
-                  <span className="text-4xl font-black">{plan.price}</span>
-                  <span className="text-white/40 text-sm pb-1">/ {plan.period}</span>
-                </div>
-                <div className="h-px bg-white/5 my-6" />
-                <ul className="space-y-3 mb-8">
-                  {plan.features.map((f) => (
-                    <li key={f} className="flex items-center gap-2.5 text-sm">
-                      <Check className={cn("w-4 h-4 shrink-0", plan.highlight ? "text-cyan-400" : "text-white/30")} />
-                      <span className={plan.highlight ? "text-white/80" : "text-white/40"}>{f}</span>
-                    </li>
-                  ))}
-                </ul>
-                <Link href="/auth">
-                  <Button
-                    variant={plan.ctaVariant}
-                    className={cn("w-full font-semibold", plan.highlight ? "bg-cyan-500 hover:bg-cyan-400 text-black shadow-lg shadow-cyan-500/25" : "border-white/10 text-white/50 hover:text-white")}
-                  >
-                    {plan.cta}
-                  </Button>
-                </Link>
-              </motion.div>
-            ))}
-          </div>
-
-          <p className="text-center text-white/30 text-sm mt-8">
-            No credit card required during beta. Cancel anytime after launch.
-          </p>
         </div>
       </section>
 
